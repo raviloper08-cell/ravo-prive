@@ -1,17 +1,29 @@
-
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
+
+// Пишет в логи Vercel, на каком именно этапе остановилась авторизация.
+// Секретов (токен бота, ключи Supabase, hash, initData) сюда не попадает.
+function reject(res, stage, status, message, details) {
+  console.error(`[auth] stage=${stage}`, details || "");
+  return res.status(status).json({ error: message });
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  // trim() убирает случайные пробелы и переносы строки, которые часто
+  // попадают в переменную окружения при копировании токена.
+  const botToken = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!botToken || !supabaseUrl || !serviceKey) {
-    return res.status(500).json({ error: "Server authentication is not configured" });
+    return reject(res, "env_missing", 500, "Server authentication is not configured", {
+      TELEGRAM_BOT_TOKEN: Boolean(botToken),
+      SUPABASE_URL: Boolean(supabaseUrl),
+      SUPABASE_SERVICE_ROLE_KEY: Boolean(serviceKey)
+    });
   }
 
   const headers = {
@@ -24,20 +36,24 @@ export default async function handler(req, res) {
     const initData = req.body?.initData;
 
     if (typeof initData !== "string" || !initData) {
-      return res.status(400).json({ error: "Missing Telegram data" });
+      return reject(res, "no_init_data", 400, "Missing Telegram data");
     }
 
     const params = new URLSearchParams(initData);
     const receivedHash = params.get("hash");
 
     if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) {
-      return res.status(401).json({ error: "Invalid Telegram signature" });
+      return reject(res, "bad_hash_format", 401, "Invalid Telegram signature", {
+        fields: [...params.keys()]
+      });
     }
 
     params.delete("hash");
 
+    // Сортировка по алфавиту по кодам символов, как в документации Telegram.
+    // Поле signature остаётся в строке проверки: из неё убирается только hash.
     const dataCheckString = [...params.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, value]) => `${key}=${value}`)
       .join("\n");
 
@@ -55,7 +71,14 @@ export default async function handler(req, res) {
       receivedBuffer.length !== calculatedHash.length ||
       !timingSafeEqual(receivedBuffer, calculatedHash)
     ) {
-      return res.status(401).json({ error: "Telegram verification failed" });
+      return reject(res, "hash_mismatch", 401, "Telegram verification failed", {
+        // Числа до двоеточия в токене — это публичный ID бота. Его можно
+        // сравнить с ID бота, через которого открыт магазин.
+        botIdFromToken: botToken.split(":")[0],
+        fields: [...params.keys()],
+        hasSignatureField: params.has("signature"),
+        initDataLength: initData.length
+      });
     }
 
     const authDate = Number(params.get("auth_date"));
@@ -66,19 +89,21 @@ export default async function handler(req, res) {
       authDate > now + 60 ||
       now - authDate > 86400
     ) {
-      return res.status(401).json({ error: "Telegram session expired" });
+      return reject(res, "auth_date_expired", 401, "Telegram session expired", {
+        ageSeconds: Number.isFinite(authDate) ? now - authDate : null
+      });
     }
 
     const userString = params.get("user");
 
     if (!userString) {
-      return res.status(400).json({ error: "Telegram user missing" });
+      return reject(res, "user_missing", 400, "Telegram user missing");
     }
 
     const user = JSON.parse(userString);
 
     if (!user.id) {
-      return res.status(400).json({ error: "Invalid Telegram user" });
+      return reject(res, "user_invalid", 400, "Invalid Telegram user");
     }
 
     const telegramId = String(user.id);
@@ -93,7 +118,7 @@ export default async function handler(req, res) {
 
     if (!profileResponse.ok) {
       console.error("Profile lookup error:", profiles);
-      return res.status(500).json({ error: "Could not load profile" });
+      return reject(res, "profile_lookup", 500, "Could not load profile");
     }
 
     let profile = profiles[0];
@@ -126,7 +151,7 @@ export default async function handler(req, res) {
 
       if (!createAuthResponse.ok) {
         console.error("Auth user creation error:", authResult);
-        return res.status(500).json({ error: "Could not create auth user" });
+        return reject(res, "auth_user_create", 500, "Could not create auth user");
       }
 
       authUserId = authResult.id;
@@ -158,7 +183,7 @@ export default async function handler(req, res) {
 
     if (!saveResponse.ok) {
       console.error("Profile save error:", savedProfiles);
-      return res.status(500).json({ error: "Could not save profile" });
+      return reject(res, "profile_save", 500, "Could not save profile");
     }
 
     return res.status(200).json({
@@ -168,6 +193,6 @@ export default async function handler(req, res) {
 
   } catch (error) {
     console.error("Telegram auth error:", error);
-    return res.status(500).json({ error: "Authentication failed" });
+    return reject(res, "unexpected", 500, "Authentication failed");
   }
 }
