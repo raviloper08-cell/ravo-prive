@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -8,6 +7,7 @@
 <title>RAVO PRIVÉ — The Art of Choosing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -156,6 +156,30 @@ nav button.active span{transform:translateY(-2px)}
 .order-product-price{color:var(--burgundy);white-space:nowrap;font-weight:700}
 .order-bottom{display:flex;justify-content:space-between;align-items:center;padding-top:13px;font-size:10px;color:var(--muted)}
 .order-total{color:var(--burgundy);font-weight:700;font-size:13px}
+
+/* ===== 3D: заставка ===== */
+#splash{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#5b4147 0%,#332D2C 60%,#231e1d 100%);color:var(--ivory);transition:opacity .7s ease,visibility .7s;touch-action:none;overflow:hidden}
+#splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+#splashCanvas{position:absolute;inset:0;opacity:0;transition:opacity .6s ease}
+#splashCanvas.ready{opacity:1}
+#splashCanvas canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.splash-fallback,.mascot-fallback{font-family:'Cormorant Garamond',serif;font-weight:600;line-height:1;background:linear-gradient(135deg,#f4dca0,#c8974a 45%,#f1d48f 70%,#a8782f);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;transition:opacity .5s ease}
+.splash-fallback{font-size:clamp(120px,40vw,190px);animation:goldGlow 2.4s ease-in-out infinite alternate}
+#splash.three-on .splash-fallback{opacity:0}
+@keyframes goldGlow{from{filter:drop-shadow(0 0 6px #c8974a55);transform:scale(.96)}to{filter:drop-shadow(0 0 22px #c8974a99);transform:scale(1.02)}}
+.splash-brand{position:absolute;left:0;right:0;bottom:calc(11% + env(safe-area-inset-bottom));text-align:center;z-index:1;opacity:0;animation:splashText 1s .5s ease forwards}
+.splash-brand .logo{color:var(--sand);font-size:24px}
+@keyframes splashText{to{opacity:1}}
+
+/* ===== 3D: талисман в профиле ===== */
+.mascot{position:relative;height:230px;margin:0 0 16px;background:radial-gradient(circle at 50% 42%,#FFFCF9 0%,#F0E8E3 65%,#E7DACF 100%);border:1px solid var(--line);overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.mascot canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .6s ease}
+.mascot.ready canvas{opacity:1}
+.mascot-fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;animation:goldGlow 2.6s ease-in-out infinite alternate}
+.mascot.ready .mascot-fallback{opacity:0}
+.mascot-hint{position:absolute;left:0;right:0;bottom:9px;text-align:center;font-size:8px;letter-spacing:2px;color:var(--muted);pointer-events:none}
+.mascot:not(.ready) .mascot-hint{display:none}
+
 @media(min-width:650px){
  body{max-width:760px;margin:auto;padding-bottom:90px}
  .products{grid-template-columns:repeat(3,1fr)}
@@ -169,6 +193,13 @@ nav button.active span{transform:translateY(-2px)}
 </style>
 </head>
 <body>
+
+<div id="splash" aria-hidden="true">
+ <div class="splash-fallback">R</div>
+ <div id="splashCanvas"></div>
+ <div class="splash-brand"><div class="logo">RAVO PRIVÉ</div><div class="sub">THE ART OF CHOOSING</div></div>
+</div>
+
 <div class="topline">COMPLIMENTARY CARE · PERSONAL SELECTION · RAVO PRIVÉ</div>
 <header>
  <div class="header-row">
@@ -262,6 +293,10 @@ nav button.active span{transform:translateY(-2px)}
   <div id="profileCard" class="profile-box"><div id="profileStatus" class="profile-muted">Проверяем вход через Telegram...</div></div>
   <div class="profile-box">
    <h3 class="profile-heading">RAVO BONUS</h3>
+   <div class="mascot" id="mascot" role="img" aria-label="Талисман RAVO PRIVÉ — золотая буква R">
+    <div class="mascot-fallback">R</div>
+    <div class="mascot-hint">КОСНИСЬ, ЧТОБЫ ОЖИВИТЬ</div>
+   </div>
    <div id="profileBonus" class="profile-stat">0 ₽</div>
    <div class="profile-muted">Твой бонусный баланс</div>
   </div>
@@ -365,6 +400,7 @@ function showProfile(){
  window.scrollTo(0,0);
  if(!telegramProfile&&!authLoading)authenticateTelegram();
  else if(telegramProfile)refreshProfile();
+ try{if(window.ravoMascotStart)window.ravoMascotStart()}catch(e){console.warn("RAVO MASCOT:",e)}
 }
 function formatDate(value){
  if(!value)return "—";
@@ -613,6 +649,287 @@ async function submitCheckout(event){
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&telegramProfile)refreshProfile()});
 loadProducts();
 authenticateTelegram();
+</script>
+
+<script>
+/* ===== RAVO PRIVÉ — 3D (заставка + талисман). Three.js грузится лениво; если не загрузился, приложение работает как обычно. ===== */
+(function(){
+"use strict";
+
+var THREE_URL="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+var reduceMotion=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var lowPower=!!(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+var threeLoading=null;
+var sharedGeometry=null;
+
+function loadThree(ms){
+ if(window.THREE&&window.THREE.WebGLRenderer)return Promise.resolve();
+ if(!threeLoading){
+  threeLoading=new Promise(function(resolve,reject){
+   var s=document.createElement("script");
+   s.src=THREE_URL;s.async=true;s.crossOrigin="anonymous";
+   s.onload=function(){resolve()};
+   s.onerror=function(){threeLoading=null;if(s.parentNode)s.parentNode.removeChild(s);reject(new Error("three load failed"))};
+   document.head.appendChild(s);
+  });
+ }
+ return Promise.race([threeLoading,new Promise(function(_,reject){setTimeout(function(){reject(new Error("three timeout"))},ms)})]);
+}
+
+function easeOutCubic(t){return 1-Math.pow(1-t,3)}
+function easeOutBack(t){var c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}
+function easeInOut(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+
+/* Сглаживание нормалей: плавные изгибы буквы, чёткие рёбра между гранями */
+function smoothNormals(geo,cosT){
+ var pos=geo.attributes.position,n=pos.count,tri=Math.floor(n/3);
+ var a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),ab=new THREE.Vector3(),cb=new THREE.Vector3();
+ var fnorm=new Array(tri),map=new Map();
+ function key(i){return Math.round(pos.getX(i)*1000)+","+Math.round(pos.getY(i)*1000)+","+Math.round(pos.getZ(i)*1000)}
+ var t,k,kk,l;
+ for(t=0;t<tri;t++){
+  a.fromBufferAttribute(pos,t*3);b.fromBufferAttribute(pos,t*3+1);c.fromBufferAttribute(pos,t*3+2);
+  cb.subVectors(c,b);ab.subVectors(a,b);
+  fnorm[t]=new THREE.Vector3().crossVectors(cb,ab).normalize();
+  for(k=0;k<3;k++){kk=key(t*3+k);l=map.get(kk);if(!l){l=[];map.set(kk,l)}l.push(t)}
+ }
+ var out=new Float32Array(n*3),v=new THREE.Vector3(),i,j,list,f0;
+ for(i=0;i<n;i++){
+  f0=fnorm[Math.floor(i/3)];v.set(0,0,0);list=map.get(key(i));
+  for(j=0;j<list.length;j++){if(fnorm[list[j]].dot(f0)>=cosT)v.add(fnorm[list[j]])}
+  v.normalize();out[i*3]=v.x;out[i*3+1]=v.y;out[i*3+2]=v.z;
+ }
+ geo.setAttribute("normal",new THREE.BufferAttribute(out,3));
+}
+
+/* Объёмная буква R, нарисованная кривыми (шрифт не нужен) */
+function getGeometry(){
+ if(sharedGeometry)return sharedGeometry;
+ var s=new THREE.Shape();
+ s.moveTo(0,0);s.lineTo(.85,0);s.lineTo(.85,1.6);s.lineTo(1.2,1.6);s.lineTo(2.05,0);s.lineTo(3.05,0);s.lineTo(2.1,1.75);
+ s.bezierCurveTo(2.85,2.0,3.2,2.5,3.2,2.95);
+ s.bezierCurveTo(3.2,3.6,2.7,4.0,1.9,4.0);
+ s.lineTo(0,4);s.lineTo(0,0);
+ var h=new THREE.Path();
+ h.moveTo(.85,2.3);h.lineTo(.85,3.3);h.lineTo(1.8,3.3);
+ h.bezierCurveTo(2.25,3.3,2.45,3.05,2.45,2.8);
+ h.bezierCurveTo(2.45,2.6,2.25,2.3,1.8,2.3);
+ h.lineTo(.85,2.3);
+ s.holes.push(h);
+ var g=new THREE.ExtrudeGeometry(s,{depth:.75,bevelEnabled:true,bevelThickness:.14,bevelSize:.12,bevelOffset:0,bevelSegments:5,curveSegments:lowPower?18:28});
+ g.center();
+ try{smoothNormals(g,Math.cos(40*Math.PI/180))}catch(e){console.warn("RAVO 3D normals:",e)}
+ sharedGeometry=g;
+ return g;
+}
+
+function makeTexture(stops){
+ var c=document.createElement("canvas");c.width=c.height=64;
+ var g=c.getContext("2d"),gr=g.createRadialGradient(32,32,0,32,32,32);
+ for(var i=0;i<stops.length;i++)gr.addColorStop(stops[i][0],stops[i][1]);
+ g.fillStyle=gr;g.fillRect(0,0,64,64);
+ return new THREE.CanvasTexture(c);
+}
+
+/* Сцена: золотая R, студийный свет, отражения, мягкая тень, искры */
+function createScene(host,opt){
+ var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lowPower?1.5:2));
+ renderer.setClearColor(0x000000,0);
+ renderer.outputEncoding=THREE.sRGBEncoding;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=opt.exposure||1.1;
+ host.insertBefore(renderer.domElement,host.firstChild);
+
+ var scene=new THREE.Scene();
+
+ /* Окружение для отражений собираем сами из световых панелей */
+ var envScene=new THREE.Scene();
+ envScene.background=new THREE.Color(0x3a2c2a);
+ function softbox(w,h,color,k,x,y,z){
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(k),side:THREE.DoubleSide}));
+  m.position.set(x,y,z);m.lookAt(0,0,0);envScene.add(m);
+ }
+ softbox(12,5,0xfff4e6,6,0,9,3);
+ softbox(4,10,0xfff0dd,4,-9,1,2);
+ softbox(4,10,0xffe6c8,3,9,0,3);
+ softbox(10,3,0xB58D91,2.2,0,-4,8);
+ softbox(8,4,0xffffff,3.5,0,3,-9);
+ softbox(3,8,0xD2BDAA,2.5,6,2,8);
+ var pmrem=new THREE.PMREMGenerator(renderer);
+ var envRT=pmrem.fromScene(envScene,0.03);
+ scene.environment=envRT.texture;
+ pmrem.dispose();
+ envScene.traverse(function(o){if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
+
+ var faceMat=new THREE.MeshStandardMaterial({color:0xE6BE72,metalness:1,roughness:.2,envMapIntensity:1.35});
+ var sideMat=new THREE.MeshStandardMaterial({color:0xC99A4B,metalness:1,roughness:.3,envMapIntensity:1.25});
+ var mesh=new THREE.Mesh(getGeometry(),[faceMat,sideMat]);
+ var group=new THREE.Group();group.add(mesh);scene.add(group);
+
+ var key=new THREE.DirectionalLight(0xfff0dc,1.2);key.position.set(4,6,8);scene.add(key);
+ var rim=new THREE.PointLight(0xffd6b0,1.6,40);rim.position.set(-6,3,6);scene.add(rim);
+ var fill=new THREE.PointLight(0xB58D91,.8,40);fill.position.set(-6,-2,5);scene.add(fill);
+
+ var shadowTex=makeTexture([[0,"rgba(30,18,18,.6)"],[.55,"rgba(30,18,18,.2)"],[1,"rgba(30,18,18,0)"]]);
+ var shadow=new THREE.Mesh(new THREE.PlaneGeometry(6,3),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:opt.shadow||.5}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=-2.7;shadow.renderOrder=-1;scene.add(shadow);
+
+ var sparkles=null,glowTex=null;
+ if(opt.sparkles){
+  glowTex=makeTexture([[0,"rgba(255,228,150,1)"],[.35,"rgba(214,160,70,.7)"],[1,"rgba(214,160,70,0)"]]);
+  var count=lowPower?24:40,arr=new Float32Array(count*3);
+  for(var i=0;i<count;i++){
+   var ang=Math.random()*Math.PI*2,r=3+Math.random()*1.6;
+   arr[i*3]=Math.cos(ang)*r;arr[i*3+1]=(Math.random()-.5)*5;arr[i*3+2]=Math.sin(ang)*r*.6;
+  }
+  var pg=new THREE.BufferGeometry();pg.setAttribute("position",new THREE.BufferAttribute(arr,3));
+  sparkles=new THREE.Points(pg,new THREE.PointsMaterial({map:glowTex,size:.3,transparent:true,depthWrite:false,opacity:.9}));
+  scene.add(sparkles);
+ }
+
+ var camera=new THREE.PerspectiveCamera(30,1,.1,100);
+ var api={renderer:renderer,scene:scene,camera:camera,group:group,shadow:shadow,rim:rim,sparkles:sparkles,lost:false};
+
+ api.resize=function(){
+  var w=Math.max(host.clientWidth,2),h=Math.max(host.clientHeight,2);
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  var fov=camera.fov*Math.PI/180;
+  var visH=Math.max(4.4/opt.fillH,3.7/(opt.fillW*camera.aspect));
+  camera.position.set(0,opt.camY,visH/(2*Math.tan(fov/2)));
+  camera.lookAt(0,0,0);
+ };
+ api.render=function(){renderer.render(scene,camera)};
+ api.dispose=function(){
+  try{
+   faceMat.dispose();sideMat.dispose();shadow.material.dispose();shadow.geometry.dispose();shadowTex.dispose();
+   if(sparkles){sparkles.geometry.dispose();sparkles.material.dispose();glowTex.dispose()}
+   envRT.dispose();renderer.dispose();
+   if(renderer.forceContextLoss)renderer.forceContextLoss();
+   if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement);
+  }catch(e){}
+ };
+ renderer.domElement.addEventListener("webglcontextlost",function(e){e.preventDefault();api.lost=true;if(opt.onLost)opt.onLost()});
+ api.resize();
+ return api;
+}
+
+/* ===== 1. Заставка при входе ===== */
+function runSplash(){
+ var el=document.getElementById("splash"),host=document.getElementById("splashCanvas");
+ if(!el||!host)return;
+ var closed=false,ctx=null,t0=performance.now();
+ function close(){
+  if(closed)return;closed=true;
+  el.classList.add("hide");
+  setTimeout(function(){if(ctx)ctx.dispose();if(el.parentNode)el.parentNode.removeChild(el)},850);
+ }
+ el.addEventListener("click",close);
+ setTimeout(close,5500);
+
+ loadThree(2600).then(function(){
+  if(closed)return;
+  ctx=createScene(host,{fillH:.46,fillW:.62,camY:.9,exposure:1.15,shadow:.55,onLost:close});
+  host.classList.add("ready");el.classList.add("three-on");
+  if(reduceMotion){ctx.group.rotation.y=.4;ctx.render();setTimeout(close,1000);return}
+  var D=2200,start=performance.now();
+  setTimeout(close,D+500);
+  function loop(now){
+   if(closed||ctx.lost)return;
+   var k=Math.min((now-start)/D,1),e=easeOutCubic(k),g=ctx.group;
+   var sc=.35+.65*easeOutBack(Math.min(k/.45,1));
+   g.scale.set(sc,sc,sc);
+   g.rotation.y=(1-e)*(-Math.PI*2.4)+Math.sin(now/900)*.06*k;
+   g.rotation.x=(1-e)*.35;
+   g.position.y=Math.sin(now/600)*.12*k;
+   ctx.shadow.scale.setScalar(.6+.4*sc-g.position.y*.1);
+   ctx.rim.position.x=-7+14*k;
+   ctx.render();
+   requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+ }).catch(function(err){
+  console.warn("RAVO 3D splash:",err&&err.message);
+  setTimeout(close,Math.max(0,1500-(performance.now()-t0)));
+ });
+}
+
+/* ===== 2. Талисман в разделе бонусов ===== */
+var mascot=null,mascotLoading=false,mascotRunning=false;
+var reactStart=0,tiltX=0,tiltY=0,targetTX=0,targetTY=0;
+
+function profileActive(){var p=document.getElementById("profilePage");return !!(p&&p.classList.contains("active"))}
+
+function mascotFrame(now){
+ if(!mascot||document.hidden||!profileActive()||mascot.lost){mascotRunning=false;return}
+ var t=now/1000,p=reactStart>0?(now-reactStart)/1100:-1;
+ var spin=0,jump=0,squash=0;
+ if(p>=0&&p<1){spin=easeInOut(p)*Math.PI*2;jump=Math.sin(Math.PI*p)*.9;squash=Math.sin(Math.PI*p)}
+ else if(p>=1){reactStart=0}
+ tiltX+=(targetTX-tiltX)*.08;tiltY+=(targetTY-tiltY)*.08;
+ var g=mascot.group,s=1+squash*.06;
+ g.rotation.y=Math.sin(t*.7)*.5+tiltY+spin;
+ g.rotation.x=Math.sin(t*.9)*.05+tiltX;
+ g.position.y=Math.sin(t*1.4)*.13+jump;
+ g.scale.set(s,s,s);
+ mascot.shadow.scale.setScalar(1-jump*.2);
+ mascot.shadow.material.opacity=.5-jump*.2;
+ if(mascot.sparkles){mascot.sparkles.rotation.y=t*.12;mascot.sparkles.material.size=.3+squash*.25}
+ mascot.rim.position.x=Math.sin(t*.8)*6;
+ mascot.render();
+ requestAnimationFrame(mascotFrame);
+}
+function mascotStartLoop(){
+ if(!mascot||mascotRunning)return;
+ if(reduceMotion){mascot.group.rotation.y=.3;mascot.render();return}
+ mascotRunning=true;requestAnimationFrame(mascotFrame);
+}
+function mascotReact(){
+ if(reduceMotion)return;
+ var now=performance.now();
+ if(reactStart>0&&now-reactStart<1100)return;
+ reactStart=now;
+ try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}catch(e){}
+ mascotStartLoop();
+}
+function setupMascotInput(box){
+ var downX=0,downY=0,downT=0;
+ box.addEventListener("pointerdown",function(e){downX=e.clientX;downY=e.clientY;downT=performance.now()});
+ box.addEventListener("pointerup",function(e){
+  if(Math.abs(e.clientX-downX)<10&&Math.abs(e.clientY-downY)<10&&performance.now()-downT<600)mascotReact();
+ });
+ box.addEventListener("pointermove",function(e){
+  var r=box.getBoundingClientRect();if(!r.width||!r.height)return;
+  targetTY=((e.clientX-r.left)/r.width-.5)*1.0;
+  targetTX=((e.clientY-r.top)/r.height-.5)*.5;
+ });
+ box.addEventListener("pointerleave",function(){targetTX=0;targetTY=0});
+}
+
+window.ravoMascotStart=function(){
+ var box=document.getElementById("mascot");
+ if(!box)return;
+ if(mascot){mascotStartLoop();return}
+ if(mascotLoading)return;
+ mascotLoading=true;
+ loadThree(12000).then(function(){
+  if(!profileActive()||mascot)return;
+  mascot=createScene(box,{fillH:.72,fillW:.5,camY:.9,exposure:1.05,shadow:.5,sparkles:true,onLost:function(){box.classList.remove("ready")}});
+  box.classList.add("ready");
+  setupMascotInput(box);
+  if(window.ResizeObserver){new ResizeObserver(function(){if(mascot){mascot.resize();if(reduceMotion)mascot.render()}}).observe(box)}
+  mascotStartLoop();
+ }).catch(function(err){
+  console.warn("RAVO 3D mascot:",err&&err.message);
+ }).then(function(){mascotLoading=false});
+};
+
+window.addEventListener("resize",function(){if(mascot){mascot.resize();if(reduceMotion||!mascotRunning)mascot.render()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&mascot&&profileActive())mascotStartLoop()});
+
+try{runSplash()}catch(e){console.warn("RAVO 3D:",e);var s=document.getElementById("splash");if(s)s.parentNode.removeChild(s)}
+})();
 </script>
 </body>
 </html>
