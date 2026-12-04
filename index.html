@@ -172,10 +172,10 @@ nav button.active span{transform:translateY(-2px)}
 @keyframes splashText{to{opacity:1}}
 
 /* ===== 3D: талисман в профиле ===== */
-.mascot{position:relative;height:230px;margin:0 0 16px;background:radial-gradient(circle at 50% 42%,#FFFCF9 0%,#F0E8E3 65%,#E7DACF 100%);border:1px solid var(--line);overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.mascot{position:relative;height:330px;margin:0 0 16px;background:radial-gradient(circle at 50% 42%,#FFFCF9 0%,#F0E8E3 65%,#E7DACF 100%);border:1px solid var(--line);overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .mascot canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .6s ease}
 .mascot.ready canvas{opacity:1}
-.mascot-fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;animation:goldGlow 2.6s ease-in-out infinite alternate}
+.mascot-fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:150px;animation:goldGlow 2.6s ease-in-out infinite alternate}
 .mascot.ready .mascot-fallback{opacity:0}
 .mascot-hint{position:absolute;left:0;right:0;bottom:9px;text-align:center;font-size:8px;letter-spacing:2px;color:var(--muted);pointer-events:none}
 .mascot:not(.ready) .mascot-hint{display:none}
@@ -295,7 +295,7 @@ nav button.active span{transform:translateY(-2px)}
    <h3 class="profile-heading">RAVO BONUS</h3>
    <div class="mascot" id="mascot" role="img" aria-label="Талисман RAVO PRIVÉ — золотая буква R">
     <div class="mascot-fallback">R</div>
-    <div class="mascot-hint">КОСНИСЬ, ЧТОБЫ ОЖИВИТЬ</div>
+    <div class="mascot-hint">КОСНИСЬ — ОН ОТВЕТИТ</div>
    </div>
    <div id="profileBonus" class="profile-stat">0 ₽</div>
    <div class="profile-muted">Твой бонусный баланс</div>
@@ -443,6 +443,7 @@ function displayProfile(profile){
  document.getElementById("subscriptionPlan").textContent=getPlanName(plan);
  document.getElementById("subscriptionStatus").textContent=active?"Активна":(expired?"Истекла":"Не активна");
  document.getElementById("subscriptionExpires").textContent=formatDate(expiry);
+ try{if(window.ravoMascotNotify)window.ravoMascotNotify(profile)}catch(e){}
 }
 function getOrderStatus(status){
  const statuses={pending:"Ожидает подтверждения",processing:"Собирается",cancelled:"Отменён",delivered:"Доставлен"};
@@ -617,6 +618,7 @@ async function submitCheckout(event){
   if(!response.ok||!result.success)throw new Error(result.error||"Не удалось отправить заказ. Попробуй ещё раз.");
   if(telegramProfile){telegramProfile.customer_name=name;telegramProfile.phone=phone}
   cart=[];document.getElementById("count").textContent="0";updateCart();
+  try{if(window.ravoMascotEmote)window.ravoMascotEmote("purchase")}catch(e){}
   message.textContent="Заказ успешно отправлен! Скоро мы свяжемся с тобой.";button.textContent="ЗАКАЗ ОТПРАВЛЕН ✓";
   setTimeout(()=>{document.getElementById("checkoutPanel").style.display="none";document.getElementById("cartPanel").style.display="none";button.disabled=false;button.textContent="ОТПРАВИТЬ ЗАКАЗ";document.getElementById("checkoutForm").reset()},2200);
  }catch(error){console.error(error);message.textContent=error.message||"Ошибка отправки. Попробуй ещё раз.";button.disabled=false;button.textContent="ПОПРОБОВАТЬ СНОВА"}
@@ -764,7 +766,7 @@ function createScene(host,opt){
 
  var faceMat=new THREE.MeshStandardMaterial({color:0xE6BE72,metalness:1,roughness:.2,envMapIntensity:1.35});
  var sideMat=new THREE.MeshStandardMaterial({color:0xC99A4B,metalness:1,roughness:.3,envMapIntensity:1.25});
- var mesh=new THREE.Mesh(getGeometry(),[faceMat,sideMat]);
+ var mesh=new THREE.Mesh(opt.geometry||getGeometry(),[faceMat,sideMat]);
  var group=new THREE.Group();group.add(mesh);scene.add(group);
 
  var key=new THREE.DirectionalLight(0xfff0dc,1.2);key.position.set(4,6,8);scene.add(key);
@@ -773,7 +775,7 @@ function createScene(host,opt){
 
  var shadowTex=makeTexture([[0,"rgba(30,18,18,.6)"],[.55,"rgba(30,18,18,.2)"],[1,"rgba(30,18,18,0)"]]);
  var shadow=new THREE.Mesh(new THREE.PlaneGeometry(6,3),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:opt.shadow||.5}));
- shadow.rotation.x=-Math.PI/2;shadow.position.y=-2.7;shadow.renderOrder=-1;scene.add(shadow);
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=opt.shadowY||-2.7;shadow.renderOrder=-1;scene.add(shadow);
 
  var sparkles=null,glowTex=null;
  if(opt.sparkles){
@@ -796,7 +798,7 @@ function createScene(host,opt){
   renderer.setSize(w,h,false);
   camera.aspect=w/h;camera.updateProjectionMatrix();
   var fov=camera.fov*Math.PI/180;
-  var visH=Math.max(4.4/opt.fillH,3.7/(opt.fillW*camera.aspect));
+  var visH=Math.max((opt.letterH||4.4)/opt.fillH,(opt.letterW||3.7)/(opt.fillW*camera.aspect));
   camera.position.set(0,opt.camY,visH/(2*Math.tan(fov/2)));
   camera.lookAt(0,0,0);
  };
@@ -855,71 +857,398 @@ function runSplash(){
  });
 }
 
-/* ===== 2. Талисман в разделе бонусов ===== */
-var mascot=null,mascotLoading=false,mascotRunning=false;
-var reactStart=0,tiltX=0,tiltY=0,targetTX=0,targetTY=0;
+/* ===== 2. Живой талисман RAVO: золотая R с лицом ===== */
+var mascot=null,mascotChar=null,mascotLoading=false,mascotRunning=false,mascotBody=null;
+var lastT=0,pending=null,lastEmoName="";
+var emoUntil=0,emoQueue=[],nextAuto=0,nextBlink=0,blinkStart=-1,nextSacc=0,wx=0,wy=0;
+var reactStart=0,jumpPower=0;
+var gaze={x:0,y:0},ptr={x:0,y:0,t:-1e9};
+var EYE_Y=1.3,EYE_X=.75,FX=.025,ER=.5,MX=.025,MY=.12;
+
+/* Эмоции: значения мимики. lt/lb — верхнее/нижнее веко, b — брови, r — наклон бровей (внутренние края вверх),
+   ps — зрачок, mw/ms/mo/mr/mt — рот (ширина, улыбка, раскрытие, округлость, доля вверх) */
+var BASE={lt:-.62,lb:1.05,b:0,r:0,ps:1,mw:.55,ms:.16,mo:0,mr:0,mt:0,heart:0,shake:0,tearRate:0,tearLevel:0,jump:0};
+var EMO={
+ calm:{},
+ joy:{lt:-.38,lb:.15,b:.06,r:-.05,ps:1.1,mw:.85,ms:.5,mo:.2,jump:.45},
+ laugh:{lt:.45,lb:-.4,b:.1,mw:.95,ms:.4,mo:.52,mr:.15,shake:.05,jump:.35},
+ sad:{lt:-.22,lb:.95,b:-.03,r:.5,ps:1.2,mw:.42,ms:-.45,mo:.04,mt:.5,tearRate:2.2,tearLevel:.85},
+ joyTears:{lt:-.3,lb:.05,b:.08,r:.15,ps:1.1,mw:.9,ms:.55,mo:.3,shake:.02,tearRate:2.8,tearLevel:.9,jump:.8},
+ surprise:{lt:-1.2,lb:1.3,b:.2,ps:.6,mw:.26,ms:0,mo:.55,mr:1,mt:.5,jump:.9},
+ admire:{lt:-.5,lb:.7,b:.12,ps:1.1,mw:.75,ms:.45,mo:.1,heart:1,jump:.6},
+ wink:{lt:-.45,lb:.3,b:.04,mw:.8,ms:.5,mo:.12,ltR:.55,lbR:-.45,bL:.14,bR:-.02,jump:.3}
+};
+function resolve(e){
+ function v(k,base){return e[k]!==undefined?e[k]:(e[base]!==undefined?e[base]:BASE[base])}
+ return {ltL:v("ltL","lt"),ltR:v("ltR","lt"),lbL:v("lbL","lb"),lbR:v("lbR","lb"),bL:v("bL","b"),bR:v("bR","b"),rL:v("rL","r"),rR:v("rR","r"),
+  ps:v("ps","ps"),mw:v("mw","mw"),ms:v("ms","ms"),mo:v("mo","mo"),mr:v("mr","mr"),mt:v("mt","mt"),heart:v("heart","heart"),shake:v("shake","shake"),tearRate:v("tearRate","tearRate"),tearLevel:v("tearLevel","tearLevel")};
+}
+var KEYS=Object.keys(resolve({}));
 
 function profileActive(){var p=document.getElementById("profilePage");return !!(p&&p.classList.contains("active"))}
 
+/* Тело: пухлая объёмная R с цельным «лицом» (чаша буквы закрыта, чтобы поместились глаза и рот) */
+function getMascotBody(){
+ if(mascotBody)return mascotBody;
+ var s=new THREE.Shape();
+ s.moveTo(0,0);s.lineTo(1.2,0);s.lineTo(1.2,1.45);s.lineTo(1.75,1.45);s.lineTo(2.35,0);s.lineTo(3.55,0);s.lineTo(2.85,1.95);
+ s.bezierCurveTo(3.55,2.2,3.95,2.7,3.95,3.2);
+ s.bezierCurveTo(3.95,4.1,3.3,4.7,2.5,4.7);
+ s.lineTo(0,4.7);s.lineTo(0,0);
+ var g=new THREE.ExtrudeGeometry(s,{depth:1.1,bevelEnabled:true,bevelThickness:.25,bevelSize:.22,bevelOffset:0,bevelSegments:lowPower?5:8,curveSegments:lowPower?16:24});
+ g.center();
+ try{smoothNormals(g,Math.cos(40*Math.PI/180))}catch(e){console.warn("RAVO 3D normals:",e)}
+ g.computeBoundingBox();
+ mascotBody=g;
+ return g;
+}
+
+/* Лицо: глаза с зрачками, веки, брови, рот и слёзы — отдельные детали, вмонтированные в переднюю грань буквы */
+function buildFace(m,zFront){
+ var DS=THREE.DoubleSide;
+ var gold=new THREE.MeshStandardMaterial({color:0xE6BE72,metalness:1,roughness:.2,envMapIntensity:1.35,side:DS});
+ var rimMat=new THREE.MeshStandardMaterial({color:0x4a2f2a,roughness:.5,metalness:.3});
+ var browMat=new THREE.MeshStandardMaterial({color:0x4a2f2a,roughness:.35,metalness:.5});
+ var white=new THREE.MeshPhysicalMaterial({color:0xFFFBF4,roughness:.18,metalness:0,clearcoat:1,clearcoatRoughness:.05});
+ function po(f){return {polygonOffset:true,polygonOffsetFactor:f,polygonOffsetUnits:f}}
+ var irisOut=new THREE.MeshStandardMaterial(Object.assign({color:0xB58D91,roughness:.3,metalness:0},po(-1)));
+ var irisIn=new THREE.MeshStandardMaterial(Object.assign({color:0x704D55,roughness:.3,metalness:0},po(-2)));
+ var pupilMat=new THREE.MeshStandardMaterial(Object.assign({color:0x140c0e,roughness:.2},po(-3)));
+ var heartMat=new THREE.MeshStandardMaterial({color:0xD1586F,roughness:.3,metalness:.1,emissive:0x3a0c18});
+ var hlMat=new THREE.MeshBasicMaterial({color:0xffffff});
+ var cavityMat=new THREE.MeshStandardMaterial(Object.assign({color:0x2b1418,roughness:.7,metalness:0,side:DS},po(-1)));
+ var tongueMat=new THREE.MeshStandardMaterial(Object.assign({color:0xC9808B,roughness:.45,side:DS},po(-2)));
+ function waterMat(){return new THREE.MeshStandardMaterial({color:0xCfe9f5,roughness:.04,metalness:0,transparent:true,opacity:0,depthWrite:false,envMapIntensity:1.6})}
+
+ var face=new THREE.Group();face.position.z=zFront;m.group.add(face);
+
+ var hs=new THREE.Shape();
+ hs.moveTo(0,-.5);hs.bezierCurveTo(-.15,-.35,-.5,-.1,-.5,.15);hs.bezierCurveTo(-.5,.4,-.2,.5,0,.28);
+ hs.bezierCurveTo(.2,.5,.5,.4,.5,.15);hs.bezierCurveTo(.5,-.1,.15,-.35,0,-.5);
+ var heartGeo=new THREE.ExtrudeGeometry(hs,{depth:.04,bevelEnabled:false,curveSegments:14});
+ var hlGeo=new THREE.SphereGeometry(.07,10,8);
+ var lidTop=new THREE.SphereGeometry(.56,28,14,0,Math.PI*2,0,Math.PI/2);
+ var lidBot=new THREE.SphereGeometry(.56,28,14,0,Math.PI*2,Math.PI/2,Math.PI/2);
+ var rimGeo=new THREE.TorusGeometry(.56,.014,6,40);
+ var poolGeo=new THREE.SphereGeometry(ER*1.035,24,8,0,Math.PI*2,Math.PI-.9,.9);
+
+ function cap(radius,theta,mat){var g=new THREE.SphereGeometry(radius,28,6,0,Math.PI*2,0,theta);g.rotateX(Math.PI/2);return new THREE.Mesh(g,mat)}
+
+ function makeEye(x){
+  var root=new THREE.Group();root.position.set(x,EYE_Y,0);face.add(root);
+  var bezel=new THREE.Mesh(new THREE.TorusGeometry(.52,.06,12,36),gold);bezel.position.z=.01;root.add(bezel);
+  var eyeball=new THREE.Group();eyeball.position.z=-.12;root.add(eyeball);
+  eyeball.add(new THREE.Mesh(new THREE.SphereGeometry(ER,28,20),white));
+  eyeball.add(cap(ER*1.004,.6,irisOut));
+  eyeball.add(cap(ER*1.007,.43,irisIn));
+  var pupil=new THREE.Mesh(new THREE.CircleGeometry(.15,28),pupilMat);pupil.position.z=ER*1.012;eyeball.add(pupil);
+  var heart=new THREE.Mesh(heartGeo,heartMat);heart.position.z=ER*1.02;heart.scale.setScalar(.001);heart.visible=false;eyeball.add(heart);
+  var hl1=new THREE.Mesh(hlGeo,hlMat);hl1.position.set(-.15,.17,.336);root.add(hl1);
+  var hl2=new THREE.Mesh(hlGeo,hlMat);hl2.position.set(.12,-.14,.356);hl2.scale.setScalar(.6);root.add(hl2);
+  var poolMat=waterMat();
+  var pool=new THREE.Mesh(poolGeo,poolMat);pool.position.z=-.12;pool.visible=false;root.add(pool);
+  var upper=new THREE.Group();upper.position.z=-.12;root.add(upper);
+  upper.add(new THREE.Mesh(lidTop,gold));
+  var rimU=new THREE.Mesh(rimGeo,rimMat);rimU.rotation.x=Math.PI/2;upper.add(rimU);
+  var lower=new THREE.Group();lower.position.z=-.12;root.add(lower);
+  lower.add(new THREE.Mesh(lidBot,gold));
+  var rimL=new THREE.Mesh(rimGeo,rimMat);rimL.rotation.x=Math.PI/2;lower.add(rimL);
+  return {root:root,eyeball:eyeball,pupil:pupil,heart:heart,pool:pool,poolMat:poolMat,upper:upper,lower:lower,x:x};
+ }
+ var eyeL=makeEye(-EYE_X+FX),eyeR=makeEye(EYE_X+FX);
+
+ var browGeo=new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.36,-.05,0),new THREE.Vector3(0,.09,0),new THREE.Vector3(.36,-.05,0)),14,.055,8,false);
+ var capGeo=new THREE.SphereGeometry(.055,10,8);
+ function makeBrow(x){
+  var g=new THREE.Group();g.position.set(x,EYE_Y+.8,.03);face.add(g);
+  g.add(new THREE.Mesh(browGeo,browMat));
+  var a=new THREE.Mesh(capGeo,browMat);a.position.set(-.36,-.05,0);g.add(a);
+  var b=new THREE.Mesh(capGeo,browMat);b.position.set(.36,-.05,0);g.add(b);
+  return g;
+ }
+ var browL=makeBrow(-EYE_X+FX),browR=makeBrow(EYE_X+FX);
+
+ /* Рот: полоска из вершин, которая каждый кадр перестраивается под текущую эмоцию */
+ var MN=24,TN=14;
+ function strip(n,mat,z){
+  var pos=new Float32Array((n+1)*6),nor=new Float32Array((n+1)*6),idx=[],i;
+  for(i=0;i<=n;i++){nor[i*6+2]=1;nor[i*6+5]=1}
+  for(i=0;i<n;i++){var a=2*i;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  var g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  g.setAttribute("normal",new THREE.BufferAttribute(nor,3));
+  g.setIndex(idx);
+  var mesh=new THREE.Mesh(g,mat);mesh.position.set(MX,MY,z);mesh.frustumCulled=false;face.add(mesh);
+  return {mesh:mesh,pos:pos,attr:g.attributes.position};
+ }
+ var mouth=strip(MN,cavityMat,.012),tongue=strip(TN,tongueMat,.024);
+ function mouthPt(u,c){
+  var x=(u-.5)*2*c.mw,q=(2*u-1)*(2*u-1);
+  var base=c.ms*(q-.5)*.6;
+  var e1=Math.sin(Math.PI*u),e2=Math.sqrt(Math.max(0,1-q));
+  var env=e1+(e2-e1)*c.mr,eps=.024*e1;
+  return [x,base+c.mo*c.mt*env+eps,base-c.mo*(1-c.mt)*env-eps];
+ }
+ function updateMouth(c){
+  var i,p,u;
+  for(i=0;i<=MN;i++){
+   p=mouthPt(i/MN,c);
+   mouth.pos[i*6]=p[0];mouth.pos[i*6+1]=p[1];mouth.pos[i*6+3]=p[0];mouth.pos[i*6+4]=p[2];
+  }
+  mouth.attr.needsUpdate=true;
+  var tf=Math.max(0,Math.min(1,(c.mo-.12)/.2))*.6;
+  tongue.mesh.visible=tf>.01;
+  if(tf>.01){
+   for(i=0;i<=TN;i++){
+    u=.15+.7*i/TN;p=mouthPt(u,c);
+    tongue.pos[i*6]=p[0];tongue.pos[i*6+1]=p[2]+(p[1]-p[2])*tf;tongue.pos[i*6+3]=p[0];tongue.pos[i*6+4]=p[2]+.004;
+   }
+   tongue.attr.needsUpdate=true;
+  }
+ }
+
+ /* Слёзы: капли с мокрым следом, стекают по золотой поверхности */
+ var tearGeo=new THREE.SphereGeometry(.07,12,10),streakGeo=new THREE.BoxGeometry(1,1,1);
+ var dropMat=waterMat();dropMat.opacity=.85;
+ var tears=[],ti;
+ for(ti=0;ti<10;ti++){
+  var dm=new THREE.Mesh(tearGeo,dropMat);dm.visible=false;face.add(dm);
+  var sm=waterMat();var st=new THREE.Mesh(streakGeo,sm);st.visible=false;face.add(st);
+  tears.push({drop:dm,streak:st,mat:sm,state:0,x:0,y:0,startY:0,endY:0,v:0,op:0});
+ }
+ var tearAcc=0;
+ function spawnTear(){
+  var t=null,i;
+  for(i=0;i<tears.length;i++){if(tears[i].state===0){t=tears[i];break}}
+  if(!t)return;
+  var right=Math.random()<.5;
+  t.x=(right?eyeR.x+.4:eyeL.x-.4)+(Math.random()-.5)*.06;
+  t.startY=EYE_Y-.42;t.y=t.startY;t.endY=right?-.3:-1.6;t.v=.3;t.state=1;t.op=.45;
+  t.drop.visible=true;t.mat.opacity=t.op;
+ }
+ function updateTears(dt,rate){
+  if(rate>0){tearAcc+=rate*dt;while(tearAcc>=1){tearAcc-=1;spawnTear()}}
+  else tearAcc=0;
+  for(var i=0;i<tears.length;i++){
+   var t=tears[i];
+   if(t.state===0)continue;
+   if(t.state===1){
+    t.y-=t.v*dt;t.v+=1.5*dt;
+    var d=t.startY-t.y;
+    t.drop.position.set(t.x,t.y,Math.max(0,.1-d*.6)+.035);
+    t.drop.scale.set(1,1.3+t.v*.5,.8);
+    t.streak.visible=d>.05;
+    t.streak.position.set(t.x,(t.startY+t.y)/2,.014);
+    t.streak.scale.set(.038,Math.max(d,.001),.015);
+    t.mat.opacity=t.op;
+    if(t.y<=t.endY){t.state=2;t.drop.visible=false}
+   }else{
+    t.op-=dt*1.0;t.mat.opacity=Math.max(t.op,0);
+    if(t.op<=0){t.state=0;t.streak.visible=false}
+   }
+  }
+ }
+ function hideTears(){for(var i=0;i<tears.length;i++){tears[i].state=0;tears[i].drop.visible=false;tears[i].streak.visible=false}}
+
+ return {face:face,eyes:[eyeL,eyeR],browL:browL,browR:browR,updateMouth:updateMouth,updateTears:updateTears,hideTears:hideTears,
+  cur:resolve(EMO.calm),tgt:resolve(EMO.calm)};
+}
+
+/* ----- управление эмоциями ----- */
+function setTarget(name){mascotChar.tgt=resolve(EMO[name]||EMO.calm)}
+function emote(name,dur){
+ if(!mascotChar||!EMO[name])return;
+ var e=EMO[name],now=performance.now();
+ setTarget(name);
+ lastEmoName=name;emoUntil=now+dur;
+ jumpPower=e.jump||0;
+ if(jumpPower>0&&!reduceMotion)reactStart=now;
+}
+function autoEmote(now){
+ var list=["joy","wink","surprise","laugh","admire","joy","wink","sad"],name=list[Math.floor(Math.random()*list.length)];
+ if(name===lastEmoName)name="joy";
+ emote(name,2400);
+ nextAuto=now+7000+Math.random()*6000;
+}
+function playEvent(name){
+ if(!mascotChar)return;
+ emoQueue=[];
+ if(name==="bonus")emote("joyTears",3400);
+ else if(name==="purchase")emote("joy",3000);
+ else if(name==="gift"){emote("surprise",900);emoQueue=[["admire",3000]]}
+ else if(EMO[name])emote(name,2600);
+ if(reduceMotion)renderStatic();else mascotStartLoop();
+}
+function flushPending(){
+ if(pending&&mascotChar&&Date.now()-pending.ts<1800000)playEvent(pending.name);
+ pending=null;
+}
+function queueEmote(name){
+ if(!mascotChar||!profileActive()){pending={name:name,ts:Date.now()};return}
+ playEvent(name);
+}
+window.ravoMascotEmote=function(name){try{queueEmote(name)}catch(e){console.warn("RAVO 3D emote:",e)}};
+
+/* Реакция на данные профиля: бонусы выросли — радость со слезами, подписка стала активной — восторг */
+window.ravoMascotNotify=function(p){
+ try{
+  var b=Number(p.bonus_balance||0);
+  var status=String(p.subscription_status||"").toLowerCase();
+  var exp=p.subscription_expires_at?new Date(p.subscription_expires_at).getTime():null;
+  var active=status==="active"&&!(exp!==null&&!isNaN(exp)&&exp<Date.now());
+  var lastB=null,lastS=null;
+  try{lastB=localStorage.getItem("ravo_last_bonus");lastS=localStorage.getItem("ravo_last_sub")}catch(e){}
+  if(lastB!==null&&b>Number(lastB))queueEmote("bonus");
+  if(lastS==="0"&&active)queueEmote("gift");
+  try{localStorage.setItem("ravo_last_bonus",String(b));localStorage.setItem("ravo_last_sub",active?"1":"0")}catch(e){}
+ }catch(e){console.warn("RAVO 3D notify:",e)}
+};
+
+/* ----- один шаг анимации ----- */
+function step(now,dt,snap){
+ var c=mascotChar,m=mascot,cu=c.cur,tg=c.tgt,i,k;
+ if(emoUntil&&now>emoUntil){
+  if(emoQueue.length){var q=emoQueue.shift();emote(q[0],q[1])}
+  else{emoUntil=0;setTarget("calm");nextAuto=now+6000+Math.random()*7000}
+ }else if(!emoUntil&&!reduceMotion&&now>nextAuto){autoEmote(now)}
+ tg=c.tgt;
+ var kf=snap?1:1-Math.exp(-dt*9),km=snap?1:1-Math.exp(-dt*7);
+ for(i=0;i<KEYS.length;i++){k=KEYS[i];cu[k]+=(tg[k]-cu[k])*(k.charAt(0)==="m"?km:kf)}
+
+ var blink=0;
+ if(!reduceMotion){
+  if(blinkStart<0&&now>nextBlink)blinkStart=now;
+  if(blinkStart>=0){
+   var bp=(now-blinkStart)/170;
+   if(bp>=1){blinkStart=-1;nextBlink=now+2200+Math.random()*3200;if(Math.random()<.2)nextBlink=now+260}
+   else blink=Math.sin(Math.PI*bp);
+  }
+ }
+
+ var gtx,gty;
+ if(now-ptr.t<4500){gtx=ptr.x;gty=ptr.y}
+ else{
+  if(now>nextSacc){wx=(Math.random()-.5)*.9;wy=(Math.random()-.5)*.5;nextSacc=now+1200+Math.random()*1800}
+  gtx=reduceMotion?0:wx;gty=reduceMotion?0:wy;
+ }
+ var kg=snap?1:1-Math.exp(-dt*10);
+ gaze.x+=(gtx-gaze.x)*kg;gaze.y+=(gty-gaze.y)*kg;
+
+ var t=now/1000,eyes=c.eyes,ex=-gaze.y*.38,ey=gaze.x*.5;
+ var lt=[cu.ltL,cu.ltR],lb=[cu.lbL,cu.lbR];
+ for(i=0;i<2;i++){
+  var e=eyes[i];
+  e.upper.rotation.x=lt[i]+(.6-lt[i])*blink;
+  e.lower.rotation.x=lb[i]+(-.5-lb[i])*blink;
+  e.eyeball.rotation.set(ex,ey,0);
+  e.pupil.scale.setScalar(cu.ps);
+  e.pupil.visible=cu.heart<.5;
+  var hv=cu.heart>.02;
+  e.heart.visible=hv;
+  if(hv)e.heart.scale.setScalar(.38*cu.heart*(1+(reduceMotion?0:.1*Math.sin(t*10))));
+  e.pool.visible=cu.tearLevel>.03;
+  e.poolMat.opacity=.55*cu.tearLevel;
+ }
+ c.browL.position.y=EYE_Y+.8+cu.bL;c.browL.rotation.z=cu.rL;
+ c.browR.position.y=EYE_Y+.8+cu.bR;c.browR.rotation.z=-cu.rR;
+ c.updateMouth(cu);
+ if(reduceMotion)c.hideTears();else c.updateTears(dt,cu.tearRate);
+
+ var g=m.group,mo=reduceMotion?0:1;
+ var p=reactStart>0?(now-reactStart)/900:-1,jump=0,sq=0;
+ if(p>=0&&p<1){jump=Math.sin(Math.PI*p)*jumpPower*.8;sq=Math.sin(Math.PI*p)}else if(p>=1)reactStart=0;
+ var sh=mo*cu.shake*Math.sin(t*44);
+ g.position.x=sh*.5;
+ g.position.y=mo*(Math.sin(t*1.4)*.1+jump);
+ g.rotation.y=mo*Math.sin(t*.6)*.18+gaze.x*.3;
+ g.rotation.x=mo*Math.sin(t*.9)*.03-gaze.y*.08;
+ g.rotation.z=sh*.4+mo*Math.sin(t*.5)*.02;
+ var br=1+mo*Math.sin(t*2)*.012;
+ g.scale.set(1+sq*.04,br-sq*.03,1+sq*.04);
+ m.shadow.scale.setScalar(1.3-jump*.15);
+ m.shadow.material.opacity=.5-jump*.15;
+ if(m.sparkles){m.sparkles.rotation.y=mo*t*.12;m.sparkles.material.size=.3+.08*cu.heart+sq*.15}
+ m.rim.position.x=mo*Math.sin(t*.8)*6;
+}
+
 function mascotFrame(now){
- if(!mascot||document.hidden||!profileActive()||mascot.lost){mascotRunning=false;return}
- var t=now/1000,p=reactStart>0?(now-reactStart)/1100:-1;
- var spin=0,jump=0,squash=0;
- if(p>=0&&p<1){spin=easeInOut(p)*Math.PI*2;jump=Math.sin(Math.PI*p)*.9;squash=Math.sin(Math.PI*p)}
- else if(p>=1){reactStart=0}
- tiltX+=(targetTX-tiltX)*.08;tiltY+=(targetTY-tiltY)*.08;
- var g=mascot.group,s=1+squash*.06;
- g.rotation.y=Math.sin(t*.7)*.5+tiltY+spin;
- g.rotation.x=Math.sin(t*.9)*.05+tiltX;
- g.position.y=Math.sin(t*1.4)*.13+jump;
- g.scale.set(s,s,s);
- mascot.shadow.scale.setScalar(1-jump*.2);
- mascot.shadow.material.opacity=.5-jump*.2;
- if(mascot.sparkles){mascot.sparkles.rotation.y=t*.12;mascot.sparkles.material.size=.3+squash*.25}
- mascot.rim.position.x=Math.sin(t*.8)*6;
- mascot.render();
+ if(!mascot||!mascotChar||document.hidden||!profileActive()||mascot.lost){mascotRunning=false;lastT=0;return}
+ var dt=lastT?Math.min((now-lastT)/1000,.05):.016;lastT=now;
+ try{step(now,dt,false);mascot.render()}catch(e){console.warn("RAVO 3D frame:",e);mascotRunning=false;return}
  requestAnimationFrame(mascotFrame);
 }
-function mascotStartLoop(){
- if(!mascot||mascotRunning)return;
- if(reduceMotion){mascot.group.rotation.y=.3;mascot.render();return}
- mascotRunning=true;requestAnimationFrame(mascotFrame);
+function renderStatic(){
+ if(!mascot||!mascotChar)return;
+ try{step(performance.now(),.016,true);mascot.render()}catch(e){console.warn("RAVO 3D static:",e)}
 }
-function mascotReact(){
- if(reduceMotion)return;
+function mascotStartLoop(){
+ if(!mascot||!mascotChar||mascotRunning)return;
+ if(reduceMotion){renderStatic();return}
+ mascotRunning=true;lastT=0;requestAnimationFrame(mascotFrame);
+}
+
+/* ----- касания и взгляд ----- */
+var tapCount=0,lastTap=0;
+function mascotTap(e,box){
+ if(!mascotChar)return;
  var now=performance.now();
- if(reactStart>0&&now-reactStart<1100)return;
- reactStart=now;
- try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}catch(e){}
- mascotStartLoop();
+ tapCount=(now-lastTap<900)?tapCount+1:1;lastTap=now;
+ var r=box.getBoundingClientRect(),ry=r.height?(e.clientY-r.top)/r.height:.5,pool;
+ if(tapCount>=4)pool=["laugh"];
+ else if(ry<.4)pool=["surprise","wink","joy"];
+ else if(ry>.62)pool=["laugh","joy","admire"];
+ else pool=["joy","wink","surprise","admire","laugh"];
+ var f=pool.filter(function(n){return n!==lastEmoName});
+ if(f.length)pool=f;
+ var name=pool[Math.floor(Math.random()*pool.length)];
+ emoQueue=[];
+ emote(name,name==="laugh"?2600:2300);
+ try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}catch(x){}
+ if(reduceMotion)renderStatic();else mascotStartLoop();
+}
+function setPtr(e){
+ var box=document.getElementById("mascot");
+ if(!box||!profileActive())return;
+ var r=box.getBoundingClientRect();if(!r.width||!r.height)return;
+ ptr.x=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width*.6)));
+ ptr.y=Math.max(-1,Math.min(1,-(e.clientY-(r.top+r.height*.42))/(r.height*.6)));
+ ptr.t=performance.now();
+ if(reduceMotion)renderStatic();
 }
 function setupMascotInput(box){
  var downX=0,downY=0,downT=0;
  box.addEventListener("pointerdown",function(e){downX=e.clientX;downY=e.clientY;downT=performance.now()});
  box.addEventListener("pointerup",function(e){
-  if(Math.abs(e.clientX-downX)<10&&Math.abs(e.clientY-downY)<10&&performance.now()-downT<600)mascotReact();
+  if(Math.abs(e.clientX-downX)<10&&Math.abs(e.clientY-downY)<10&&performance.now()-downT<600)mascotTap(e,box);
  });
- box.addEventListener("pointermove",function(e){
-  var r=box.getBoundingClientRect();if(!r.width||!r.height)return;
-  targetTY=((e.clientX-r.left)/r.width-.5)*1.0;
-  targetTX=((e.clientY-r.top)/r.height-.5)*.5;
- });
- box.addEventListener("pointerleave",function(){targetTX=0;targetTY=0});
+ document.addEventListener("pointermove",setPtr,{passive:true});
+ document.addEventListener("pointerdown",setPtr,{passive:true});
 }
 
 window.ravoMascotStart=function(){
  var box=document.getElementById("mascot");
  if(!box)return;
- if(mascot){mascotStartLoop();return}
+ if(mascot){flushPending();mascotStartLoop();return}
  if(mascotLoading)return;
  mascotLoading=true;
  loadThree(12000).then(function(){
   if(!profileActive()||mascot)return;
-  mascot=createScene(box,{fillH:.72,fillW:.5,camY:.9,exposure:1.05,shadow:.5,sparkles:true,onLost:function(){box.classList.remove("ready")}});
+  var body=getMascotBody();
+  mascot=createScene(box,{geometry:body,letterH:5.3,letterW:4.5,fillH:.74,fillW:.6,camY:.7,shadowY:-2.8,exposure:1.05,shadow:.5,sparkles:true,onLost:function(){box.classList.remove("ready")}});
+  try{
+   mascotChar=buildFace(mascot,body.boundingBox.max.z);
+  }catch(err){
+   console.warn("RAVO 3D face:",err);mascotChar=null;
+  }
   box.classList.add("ready");
-  setupMascotInput(box);
-  if(window.ResizeObserver){new ResizeObserver(function(){if(mascot){mascot.resize();if(reduceMotion)mascot.render()}}).observe(box)}
-  mascotStartLoop();
+  var now=performance.now();
+  nextBlink=now+2000;nextAuto=now+5000;nextSacc=now+1500;
+  if(mascotChar){
+   setupMascotInput(box);
+   flushPending();
+  }
+  if(window.ResizeObserver){new ResizeObserver(function(){if(mascot){mascot.resize();if(reduceMotion)renderStatic()}}).observe(box)}
+  if(mascotChar)mascotStartLoop();else mascot.render();
  }).catch(function(err){
   console.warn("RAVO 3D mascot:",err&&err.message);
  }).then(function(){mascotLoading=false});
