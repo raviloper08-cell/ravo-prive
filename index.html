@@ -180,6 +180,26 @@ nav button.active span{transform:translateY(-2px)}
 .mascot-hint{position:absolute;left:0;right:0;bottom:9px;text-align:center;font-size:8px;letter-spacing:2px;color:var(--muted);pointer-events:none}
 .mascot:not(.ready) .mascot-hint{display:none}
 
+/* ===== BONUS: отдельная страница ===== */
+.bonus-top{display:flex;align-items:center;justify-content:space-between;padding-right:17px}
+.sound-btn{background:none;border:1px solid var(--line);color:var(--burgundy);padding:9px 12px;font-size:8px;letter-spacing:1.5px;font-weight:700}
+.sound-btn.off{color:var(--muted)}
+.bonus-wrap{padding:0 17px 20px;text-align:center}
+.bonus-kicker{font-size:7px;letter-spacing:3px;color:var(--rose)}
+.bonus-name{font:400 40px/1 'Cormorant Garamond',serif;color:var(--burgundy);margin:8px 0 14px;letter-spacing:3px}
+.bonus-stage{position:relative;height:min(56vh,470px);min-height:340px;background:radial-gradient(circle at 50% 40%,#FFFCF9 0%,#F0E8E3 62%,#E3D4C8 100%);border:1px solid var(--line);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.bonus-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .6s ease}
+.bonus-stage.ready canvas{opacity:1}
+.bonus-stage.ready .mascot-fallback{opacity:0}
+.bonus-mood{margin-top:14px;font:italic 22px 'Cormorant Garamond',serif;color:var(--burgundy);min-height:28px}
+.bonus-mood.pop{animation:moodPop .4s ease}
+@keyframes moodPop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.bonus-card{margin-top:14px;background:var(--paper);border:1px solid var(--line);padding:16px}
+.bonus-points{font:400 44px 'Cormorant Garamond',serif;color:var(--burgundy)}
+.bonus-hint{margin-top:14px;font-size:8px;letter-spacing:2px;color:var(--muted)}
+.bfx{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-50%);color:var(--burgundy);font:600 22px 'Cormorant Garamond',serif;animation:bfxUp 1.15s ease-out forwards}
+@keyframes bfxUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-190%) scale(1.15)}}
+
 @media(min-width:650px){
  body{max-width:760px;margin:auto;padding-bottom:90px}
  .products{grid-template-columns:repeat(3,1fr)}
@@ -295,7 +315,7 @@ nav button.active span{transform:translateY(-2px)}
    <h3 class="profile-heading">RAVO BONUS</h3>
    <div class="mascot" id="mascot" role="img" aria-label="Талисман RAVO PRIVÉ — золотая буква R">
     <div class="mascot-fallback">R</div>
-    <div class="mascot-hint">КОСНИСЬ — ОН ОТВЕТИТ</div>
+    <div class="mascot-hint">НАЖМИ — ОТКРОЕТСЯ RAVO BONUS</div>
    </div>
    <div id="profileBonus" class="profile-stat">0 ₽</div>
    <div class="profile-muted">Твой бонусный баланс</div>
@@ -318,10 +338,31 @@ nav button.active span{transform:translateY(-2px)}
  </div>
 </main>
 
+<main id="bonusPage" class="page">
+ <div class="bonus-top">
+  <button class="back" onclick="showProfile()">← НАЗАД</button>
+  <button class="sound-btn" id="soundBtn" onclick="toggleBonusSound()">ЗВУК: ВКЛ</button>
+ </div>
+ <div class="bonus-wrap">
+  <div class="bonus-kicker">YOUR LITTLE COMPANION</div>
+  <h2 class="bonus-name">RAVO BONUS</h2>
+  <div class="bonus-stage" id="bonusStage" role="img" aria-label="RAVO BONUS — живой золотой персонаж">
+   <div class="mascot-fallback">R</div>
+  </div>
+  <div class="bonus-mood" id="bonusMood">Спокойно смотрит на тебя</div>
+  <div class="bonus-card">
+   <div class="bonus-points" id="bonusBalance">0 ₽</div>
+   <div class="profile-muted">Твои бонусные баллы</div>
+  </div>
+  <div class="bonus-hint">ПОГЛАДЬ · ПОЩЕКОЧИ · НАПУГАЙ</div>
+ </div>
+</main>
+
 <nav>
  <button class="active" id="homeTab" onclick="showCatalog()"><span>⌂</span>Главная</button>
  <button onclick="showFavorites()"><span>♡</span>Избранное</button>
  <button onclick="openCart()"><span>♧</span>Корзина <b id="count">0</b></button>
+ <button id="bonusTab" onclick="showBonus()"><span>✦</span>Bonus</button>
  <button id="accountTab" onclick="showProfile()"><span>♙</span>Профиль</button>
 </nav>
 
@@ -362,7 +403,28 @@ let profileRefreshing=false;
 let catalogScrollY=0;
 let favorites=new Set();
 
+function hideBonusPage(){
+ const p=document.getElementById("bonusPage");
+ if(p&&p.classList.contains("active")){
+  p.classList.remove("active");
+  try{if(window.ravoBonusLeave)window.ravoBonusLeave()}catch(e){}
+ }
+ const t=document.getElementById("bonusTab");if(t)t.classList.remove("active");
+}
+function showBonus(){
+ try{if(window.ravoUnlockAudio)window.ravoUnlockAudio()}catch(e){}
+ ["catalogPage","detailPage","profilePage"].forEach(function(id){document.getElementById(id).classList.remove("active")});
+ document.getElementById("bonusPage").classList.add("active");
+ document.getElementById("homeTab").classList.remove("active");
+ document.getElementById("accountTab").classList.remove("active");
+ document.getElementById("bonusTab").classList.add("active");
+ window.scrollTo(0,0);
+ if(!telegramProfile&&!authLoading)authenticateTelegram();
+ else if(telegramProfile)refreshProfile();
+ try{if(window.ravoMascotStart)window.ravoMascotStart()}catch(e){console.warn("RAVO BONUS:",e)}
+}
 function showCatalog(){
+ hideBonusPage();
  document.getElementById("detailPage").classList.remove("active");
  document.getElementById("profilePage").classList.remove("active");
  document.getElementById("catalogPage").classList.add("active");
@@ -371,6 +433,7 @@ function showCatalog(){
  requestAnimationFrame(()=>window.scrollTo(0,catalogScrollY));
 }
 function showFavorites(){
+ hideBonusPage();
  selected="Все";
  buildCategories();
  document.getElementById("search").value="";
@@ -392,6 +455,7 @@ function setCategoryFromCard(category){
  filter(category);document.getElementById("products").scrollIntoView({behavior:"smooth"});
 }
 function showProfile(){
+ hideBonusPage();
  document.getElementById("catalogPage").classList.remove("active");
  document.getElementById("detailPage").classList.remove("active");
  document.getElementById("profilePage").classList.add("active");
@@ -432,6 +496,7 @@ function displayProfile(profile){
  '</div></div></div>'+
  '<p class="profile-muted">Аккаунт успешно подключён к RAVO PRIVÉ.</p>';
  document.getElementById("profileBonus").textContent=money(profile.bonus_balance);
+ const bonusEl=document.getElementById("bonusBalance");if(bonusEl)bonusEl.textContent=money(profile.bonus_balance);
  document.getElementById("profileOrders").textContent=Number(profile.total_orders||0).toLocaleString("ru-RU");
  document.getElementById("profileSpent").textContent=money(profile.total_spent);
  const plan=profile.subscription_plan||"none";
@@ -564,6 +629,7 @@ function toggleFavorite(id){
  render();
 }
 function openProduct(id){
+ hideBonusPage();
  catalogScrollY=window.scrollY;currentProduct=products.find(p=>String(p.id)===String(id));if(!currentProduct)return;
  const p=currentProduct;
  document.getElementById("detailContent").innerHTML=`
@@ -641,9 +707,10 @@ async function submitCheckout(event){
   const touch=event.changedTouches&&event.changedTouches[0];if(!touch)return;
   const dx=touch.clientX-startX,dy=touch.clientY-startY;if(dx<85||Math.abs(dx)<Math.abs(dy)*1.35)return;
   const checkout=document.getElementById("checkoutPanel"),cartPanel=document.getElementById("cartPanel");
-  const detail=document.getElementById("detailPage"),profile=document.getElementById("profilePage");
+  const detail=document.getElementById("detailPage"),profile=document.getElementById("profilePage"),bonus=document.getElementById("bonusPage");
   if(checkout&&checkout.style.display==="block"){closeCheckout(true);return}
   if(cartPanel&&cartPanel.style.display==="block"){closeCart();return}
+  if(bonus&&bonus.classList.contains("active")){showProfile();return}
   if(detail&&detail.classList.contains("active")){showCatalog();return}
   if(profile&&profile.classList.contains("active"))showCatalog();
  },{passive:true});
@@ -791,7 +858,7 @@ function createScene(host,opt){
  }
 
  var camera=new THREE.PerspectiveCamera(30,1,.1,100);
- var api={renderer:renderer,scene:scene,camera:camera,group:group,shadow:shadow,rim:rim,sparkles:sparkles,lost:false};
+ var api={renderer:renderer,scene:scene,camera:camera,group:group,shadow:shadow,rim:rim,sparkles:sparkles,lost:false,faceMat:faceMat,sideMat:sideMat,host:host};
 
  api.resize=function(){
   var w=Math.max(host.clientWidth,2),h=Math.max(host.clientHeight,2);
@@ -801,6 +868,12 @@ function createScene(host,opt){
   var visH=Math.max((opt.letterH||4.4)/opt.fillH,(opt.letterW||3.7)/(opt.fillW*camera.aspect));
   camera.position.set(0,opt.camY,visH/(2*Math.tan(fov/2)));
   camera.lookAt(0,0,0);
+ };
+ api.setHost=function(h,fit){
+  host=h;api.host=h;
+  for(var k in fit)opt[k]=fit[k];
+  h.insertBefore(renderer.domElement,h.firstChild);
+  api.resize();
  };
  api.render=function(){renderer.render(scene,camera)};
  api.dispose=function(){
@@ -857,37 +930,253 @@ function runSplash(){
  });
 }
 
-/* ===== 2. Живой талисман RAVO: золотая R с лицом ===== */
+/* ===== 2. RAVO BONUS: живой персонаж ===== */
 var mascot=null,mascotChar=null,mascotLoading=false,mascotRunning=false,mascotBody=null;
-var lastT=0,pending=null,lastEmoName="";
+var lastT=0,pending=null,lastEmoName="",mood="calm";
 var emoUntil=0,emoQueue=[],nextAuto=0,nextBlink=0,blinkStart=-1,nextSacc=0,wx=0,wy=0;
-var reactStart=0,jumpPower=0;
+var reactStart=0,jumpPower=0,lockUntil=0,lastIdle="",lastInteract=0,nextSigh=0,sighStart=-1e9,lastStompIdx=-1,lastTint=0;
+var wasBonus=false,hiddenAt=0,greetWanted=false;
 var gaze={x:0,y:0},ptr={x:0,y:0,t:-1e9};
+var pet=0,revs=[],strokeDir=0,taps=[],angryStart=0,scaredStreak=0,lastHeart=0,lastTickle=0,lastLaugh=0;
 var EYE_Y=1.3,EYE_X=.75,FX=.025,ER=.5,MX=.025,MY=.12;
 
-/* Эмоции: значения мимики. lt/lb — верхнее/нижнее веко, b — брови, r — наклон бровей (внутренние края вверх),
-   ps — зрачок, mw/ms/mo/mr/mt — рот (ширина, улыбка, раскрытие, округлость, доля вверх) */
-var BASE={lt:-.62,lb:1.05,b:0,r:0,ps:1,mw:.55,ms:.16,mo:0,mr:0,mt:0,heart:0,shake:0,tearRate:0,tearLevel:0,jump:0};
+/* ---------- Звуки: рисуются кодом (Web Audio), файлов нет ---------- */
+var Sound=(function(){
+ var ctx=null,master=null,noiseBuf=null,voice=null,on=true,unlocked=false,fxCount=0,lastAt={};
+ try{on=localStorage.getItem("ravo_sound")!=="0"}catch(e){}
+ function ensure(){
+  if(!ctx){
+   var AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)return false;
+   try{ctx=new AC()}catch(e){return false}
+   master=ctx.createGain();master.gain.value=.6;
+   var comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination);
+   noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+   var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  if(ctx.state==="suspended"){try{ctx.resume()}catch(e){}}
+  return true;
+ }
+ function unlock(){
+  if(!ensure())return;
+  if(!unlocked){
+   unlocked=true;
+   try{var b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0)}catch(e){}
+  }
+ }
+ function stopVoice(v){
+  if(!v||!ctx)return;
+  var t=ctx.currentTime;
+  try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.02)}catch(e){}
+  v.nodes.forEach(function(n){try{n.stop(t+.12)}catch(e){}});
+ }
+ /* Один голос за раз: новый звук вытесняет старый, если он не слабее по важности */
+ function newVoice(pri){
+  var t=ctx.currentTime;
+  if(voice&&voice.end>t&&voice.pri>pri)return null;
+  stopVoice(voice);
+  var g=ctx.createGain();g.gain.value=1;g.connect(master);
+  voice={g:g,nodes:[],pri:pri,end:t+2};
+  return voice;
+ }
+ function osc(v,type,f0,f1,t0,dur,dest){
+  var o=ctx.createOscillator();o.type=type;
+  o.frequency.setValueAtTime(f0,t0);
+  if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+  o.connect(dest);o.start(t0);o.stop(t0+dur+.05);v.nodes.push(o);
+  return o;
+ }
+ function env(dest,t0,a,dur,peak){
+  var g=ctx.createGain();
+  g.gain.setValueAtTime(.0001,t0);
+  g.gain.exponentialRampToValueAtTime(peak,t0+a);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  g.connect(dest);return g;
+ }
+ function filt(type,f,q,dest){
+  var b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;if(q)b.Q.value=q;b.connect(dest);return b;
+ }
+ function noise(v,t0,dur,dest){
+  var s=ctx.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.connect(dest);s.start(t0);s.stop(t0+dur+.05);v.nodes.push(s);
+  return s;
+ }
+ var S={
+  /* смех: «ха-ха-ха-ха-ха», голос с двумя формантами */
+  laugh:function(v,t){
+   for(var i=0;i<5;i++){
+    var t0=t+i*.17,f=430-i*14+Math.random()*20;
+    var g=env(v.g,t0,.015,.14,.9-.06*i);
+    var b1=filt("bandpass",850,3,g),b2=filt("bandpass",1400,3,g);
+    var o=osc(v,"sawtooth",f,f*.86,t0,.14,b1);o.connect(b2);
+   }
+   return .95;
+  },
+  /* щекотка: быстрое хихиканье */
+  tickle:function(v,t){
+   for(var i=0;i<6;i++){
+    var t0=t+i*.07,f=880+(i%2)*280+Math.random()*50;
+    var g=env(v.g,t0,.008,.06,.32);
+    osc(v,"triangle",f,f*1.12,t0,.06,g);
+   }
+   return .5;
+  },
+  /* испуг: короткий писк вверх и резкий вдох */
+  scared:function(v,t){
+   var g=env(v.g,t,.01,.3,.55);
+   var o=osc(v,"sine",480,null,t,.3,g);
+   o.frequency.exponentialRampToValueAtTime(1900,t+.12);
+   o.frequency.exponentialRampToValueAtTime(1500,t+.3);
+   var gn=env(v.g,t,.005,.07,.35),hp=filt("highpass",2500,0,gn);
+   noise(v,t,.07,hp);
+   return .35;
+  },
+  /* «ох!»: удивлённый вдох */
+  gasp:function(v,t){
+   var gn=env(v.g,t,.12,.3,.4),bp=filt("bandpass",700,1.2,gn);
+   bp.frequency.setValueAtTime(700,t);bp.frequency.exponentialRampToValueAtTime(2200,t+.28);
+   noise(v,t,.3,bp);
+   return .35;
+  },
+  /* злость: низкое ворчание и «хмф» */
+  angry:function(v,t){
+   var gn=env(v.g,t,.05,.85,.5),lp=filt("lowpass",420,1,gn);
+   var o=osc(v,"sawtooth",95,78,t,.85,lp);
+   var lfo=ctx.createOscillator(),lg=ctx.createGain();
+   lfo.frequency.value=7;lg.gain.value=6;lfo.connect(lg);lg.connect(o.frequency);lfo.start(t);lfo.stop(t+.9);v.nodes.push(lfo);
+   var g2=env(v.g,t+.6,.01,.14,.4),bp=filt("bandpass",600,1.5,g2);
+   noise(v,t+.6,.14,bp);
+   return 1;
+  },
+  /* вздох: выдох и тихое «уу» вниз */
+  sigh:function(v,t){
+   var gn=env(v.g,t,.3,1.1,.3),lp=filt("lowpass",1400,.7,gn);
+   lp.frequency.setValueAtTime(1400,t);lp.frequency.exponentialRampToValueAtTime(250,t+1.05);
+   noise(v,t,1.1,lp);
+   var g2=env(v.g,t+.1,.25,.9,.1);
+   osc(v,"sine",380,230,t+.1,.8,g2);
+   return 1.2;
+  },
+  /* радость: три светлые ноты вверх и блеск */
+  joy:function(v,t){
+   var notes=[659,784,1047];
+   for(var i=0;i<3;i++){var g=env(v.g,t+i*.08,.01,.2,.3);osc(v,"triangle",notes[i],notes[i],t+i*.08,.2,g)}
+   var g3=env(v.g,t+.26,.01,.25,.12);osc(v,"sine",2093,2093,t+.26,.25,g3);
+   return .6;
+  },
+  /* приветствие: «ра-во» двумя слогами */
+  greet:function(v,t){
+   var g1=env(v.g,t,.02,.18,.8),b1=filt("bandpass",900,2,g1);osc(v,"sawtooth",330,440,t,.16,b1);
+   var g2=env(v.g,t+.2,.02,.3,.9),b2=filt("bandpass",800,2,g2);osc(v,"sawtooth",440,590,t+.2,.28,b2);
+   return .6;
+  },
+  /* довольное мурлыканье */
+  purr:function(v,t){
+   var g=env(v.g,t,.2,1.1,.14),lp=filt("lowpass",650,1,g);
+   var o=osc(v,"triangle",190,185,t,1.1,lp);
+   var lfo=ctx.createOscillator(),lg=ctx.createGain();
+   lfo.frequency.value=20;lg.gain.value=5;lfo.connect(lg);lg.connect(o.frequency);lfo.start(t);lfo.stop(t+1.15);v.nodes.push(lfo);
+   return 1.1;
+  }
+ };
+ var PRI={scared:5,angry:4,laugh:3,tickle:3,gasp:3,sigh:2,joy:2,greet:2,purr:1};
+ /* топот: отдельный канал, может звучать поверх голоса, но не больше трёх сразу */
+ function stomp(){
+  if(fxCount>=3)return;
+  fxCount++;
+  var t=ctx.currentTime+.005,g=ctx.createGain();
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.6,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.16);
+  g.connect(master);
+  var o=ctx.createOscillator();
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);
+  o.connect(g);o.start(t);o.stop(t+.2);
+  o.onended=function(){fxCount=Math.max(0,fxCount-1)};
+ }
+ function play(name){
+  if(!on||!ctx||!unlocked)return;
+  if(ctx.state!=="running"){try{ctx.resume()}catch(e){}return}
+  var now=performance.now();
+  if(lastAt[name]&&now-lastAt[name]<140)return;
+  lastAt[name]=now;
+  try{
+   if(name==="stomp"){stomp();return}
+   var fn=S[name];if(!fn)return;
+   var v=newVoice(PRI[name]||1);if(!v)return;
+   var d=fn(v,ctx.currentTime+.01);
+   v.end=ctx.currentTime+d;
+  }catch(e){console.warn("RAVO sound:",e)}
+ }
+ function stop(){if(ctx&&voice){stopVoice(voice);voice=null}}
+ function toggle(){
+  on=!on;
+  try{localStorage.setItem("ravo_sound",on?"1":"0")}catch(e){}
+  if(!on)stop();
+  return on;
+ }
+ function suspend(){stop();if(ctx&&ctx.state==="running"){try{ctx.suspend()}catch(e){}}}
+ function resume(){if(ctx&&unlocked&&ctx.state==="suspended"){try{ctx.resume()}catch(e){}}}
+ return {unlock:unlock,play:play,stop:stop,toggle:toggle,isOn:function(){return on},suspend:suspend,resume:resume};
+})();
+window.ravoUnlockAudio=function(){Sound.unlock()};
+function updateSoundBtn(){
+ var b=document.getElementById("soundBtn");
+ if(!b)return;
+ b.textContent=Sound.isOn()?"ЗВУК: ВКЛ":"ЗВУК: ВЫКЛ";
+ if(Sound.isOn())b.classList.remove("off");else b.classList.add("off");
+}
+window.toggleBonusSound=function(){
+ var on=Sound.toggle();
+ updateSoundBtn();
+ if(on){Sound.unlock();Sound.play("joy")}
+};
+updateSoundBtn();
+
+/* ---------- Эмоции ----------
+   lt/lb — верхнее/нижнее веко, b — брови, r — наклон бровей (внутренние края вверх),
+   ps — зрачок, mw/ms/mo/mr/mt — рот, puff — надутые щёки, stomp — топанье, tint — покраснение,
+   droop — поникший вид, armU — руки вверх, wave — машет, tilt — наклон головы */
+var BASE={lt:-.62,lb:1.05,b:0,r:0,ps:1,mw:.55,ms:.16,mo:0,mr:0,mt:0,heart:0,shake:0,tearRate:0,tearLevel:0,jump:0,puff:0,stomp:0,tint:0,droop:0,armU:0,wave:0,tilt:0};
 var EMO={
  calm:{},
- joy:{lt:-.38,lb:.15,b:.06,r:-.05,ps:1.1,mw:.85,ms:.5,mo:.2,jump:.45},
- laugh:{lt:.45,lb:-.4,b:.1,mw:.95,ms:.4,mo:.52,mr:.15,shake:.05,jump:.35},
- sad:{lt:-.22,lb:.95,b:-.03,r:.5,ps:1.2,mw:.42,ms:-.45,mo:.04,mt:.5,tearRate:2.2,tearLevel:.85},
- joyTears:{lt:-.3,lb:.05,b:.08,r:.15,ps:1.1,mw:.9,ms:.55,mo:.3,shake:.02,tearRate:2.8,tearLevel:.9,jump:.8},
- surprise:{lt:-1.2,lb:1.3,b:.2,ps:.6,mw:.26,ms:0,mo:.55,mr:1,mt:.5,jump:.9},
+ smile:{lt:-.5,lb:.55,mw:.7,ms:.4},
+ curious:{lt:-.7,lb:1,bR:.18,bL:-.02,rR:-.2,mw:.4,ms:.1,tilt:.14},
+ hop:{jump:.55},
+ joy:{lt:-.38,lb:.15,b:.06,r:-.05,ps:1.1,mw:.85,ms:.5,mo:.2,armU:.55,jump:.45},
+ greet:{lt:-.4,lb:.2,b:.08,ps:1.1,mw:.9,ms:.55,mo:.25,wave:1,jump:.9},
+ content:{lt:.1,lb:.2,b:.03,r:-.1,mw:.85,ms:.55,mo:.04,shake:.012},
+ laugh:{lt:.45,lb:-.4,b:.1,mw:.95,ms:.4,mo:.52,mr:.15,shake:.05,armU:.2,tearRate:1.6,tearLevel:.55,jump:.35},
+ sad:{lt:-.22,lb:.95,b:-.03,r:.5,ps:1.2,mw:.42,ms:-.45,mo:.04,mt:.5,tearRate:.7,tearLevel:.6,droop:1},
+ joyTears:{lt:-.3,lb:.05,b:.08,r:.15,ps:1.1,mw:.9,ms:.55,mo:.3,shake:.02,tearRate:2.8,tearLevel:.9,jump:.8,armU:.4},
+ surprise:{lt:-1.2,lb:1.3,b:.2,ps:.6,mw:.26,ms:0,mo:.55,mr:1,mt:.5,jump:.9,armU:.35},
+ scared:{lt:-1.25,lb:1.35,b:.24,r:.4,ps:.45,mw:.4,ms:-.1,mo:.8,mr:.7,mt:.45,shake:.08,armU:.8,jump:1.2},
+ angry:{lt:-.12,lb:.55,b:-.14,r:-.55,ps:.7,mw:.55,ms:-.5,puff:1,stomp:1,tint:1,shake:.015},
  admire:{lt:-.5,lb:.7,b:.12,ps:1.1,mw:.75,ms:.45,mo:.1,heart:1,jump:.6},
  wink:{lt:-.45,lb:.3,b:.04,mw:.8,ms:.5,mo:.12,ltR:.55,lbR:-.45,bL:.14,bR:-.02,jump:.3}
 };
+var PRI={calm:0,smile:1,curious:1,hop:1,wink:1,admire:2,joy:2,greet:2,content:2,sad:2,joyTears:2,laugh:3,surprise:3,angry:4,scared:5};
+var LOCK={scared:450,angry:4000,laugh:700,greet:900,surprise:300};
+var MOODTXT={calm:"Спокойно смотрит на тебя",smile:"Доволен",curious:"Любопытничает",hop:"Подпрыгивает от радости",wink:"Подмигивает",
+ joy:"Счастлив!",greet:"Рад тебя видеть!",content:"Мурлычет от удовольствия",laugh:"Хохочет!",sad:"Грустит… погладь его",
+ joyTears:"Плачет от счастья",surprise:"Удивлён!",scared:"Испугался!",angry:"Сердится!",admire:"В восторге"};
 function resolve(e){
  function v(k,base){return e[k]!==undefined?e[k]:(e[base]!==undefined?e[base]:BASE[base])}
  return {ltL:v("ltL","lt"),ltR:v("ltR","lt"),lbL:v("lbL","lb"),lbR:v("lbR","lb"),bL:v("bL","b"),bR:v("bR","b"),rL:v("rL","r"),rR:v("rR","r"),
-  ps:v("ps","ps"),mw:v("mw","mw"),ms:v("ms","ms"),mo:v("mo","mo"),mr:v("mr","mr"),mt:v("mt","mt"),heart:v("heart","heart"),shake:v("shake","shake"),tearRate:v("tearRate","tearRate"),tearLevel:v("tearLevel","tearLevel")};
+  ps:v("ps","ps"),mw:v("mw","mw"),ms:v("ms","ms"),mo:v("mo","mo"),mr:v("mr","mr"),mt:v("mt","mt"),heart:v("heart","heart"),shake:v("shake","shake"),
+  tearRate:v("tearRate","tearRate"),tearLevel:v("tearLevel","tearLevel"),
+  puff:v("puff","puff"),stomp:v("stomp","stomp"),tint:v("tint","tint"),droop:v("droop","droop"),armU:v("armU","armU"),wave:v("wave","wave"),tilt:v("tilt","tilt")};
 }
 var KEYS=Object.keys(resolve({}));
 
 function profileActive(){var p=document.getElementById("profilePage");return !!(p&&p.classList.contains("active"))}
+function bonusActive(){var p=document.getElementById("bonusPage");return !!(p&&p.classList.contains("active"))}
+function viewActive(){return profileActive()||bonusActive()}
+function currentHost(){return bonusActive()?document.getElementById("bonusStage"):(profileActive()?document.getElementById("mascot"):null)}
+function fitFor(host){
+ return host.id==="bonusStage"
+  ?{letterH:5.6,letterW:6.6,fillH:.8,fillW:.92,camY:.5,shadowY:-2.8}
+  :{letterH:5.3,letterW:5.8,fillH:.74,fillW:.68,camY:.7,shadowY:-2.8};
+}
 
-/* Тело: пухлая объёмная R с цельным «лицом» (чаша буквы закрыта, чтобы поместились глаза и рот) */
+/* Тело: пухлая объёмная R с цельным «лицом» */
 function getMascotBody(){
  if(mascotBody)return mascotBody;
  var s=new THREE.Shape();
@@ -903,7 +1192,7 @@ function getMascotBody(){
  return g;
 }
 
-/* Лицо: глаза с зрачками, веки, брови, рот и слёзы — отдельные детали, вмонтированные в переднюю грань буквы */
+/* Лицо, руки и щёки: отдельные детали, вмонтированные в золотое тело */
 function buildFace(m,zFront){
  var DS=THREE.DoubleSide;
  var gold=new THREE.MeshStandardMaterial({color:0xE6BE72,metalness:1,roughness:.2,envMapIntensity:1.35,side:DS});
@@ -967,6 +1256,30 @@ function buildFace(m,zFront){
   return g;
  }
  var browL=makeBrow(-EYE_X+FX),browR=makeBrow(EYE_X+FX);
+
+ /* Надутые щёки (для злости) */
+ var cheekGeo=new THREE.SphereGeometry(.42,20,14),cheeks=[];
+ [-1.3,1.35].forEach(function(x){
+  var c=new THREE.Mesh(cheekGeo,gold);c.position.set(x,-.05,-.05);c.scale.setScalar(.001);c.visible=false;face.add(c);cheeks.push(c);
+ });
+
+ /* Руки: машут, поднимаются от радости и страха, опускаются от грусти */
+ var armGeo=new THREE.CylinderGeometry(.14,.12,.9,12);armGeo.translate(0,-.45,0);
+ var handGeo=new THREE.SphereGeometry(.2,14,10),shGeo=new THREE.SphereGeometry(.17,12,10);
+ function makeArm(x){
+  var g=new THREE.Group();g.position.set(x,.4,0);
+  g.add(new THREE.Mesh(armGeo,gold));g.add(new THREE.Mesh(shGeo,gold));
+  var h=new THREE.Mesh(handGeo,gold);h.position.y=-.95;g.add(h);
+  m.group.add(g);return g;
+ }
+ var armL=makeArm(-2.1),armR=makeArm(2.0);
+
+ /* Покраснение золота при злости */
+ var cA=new THREE.Color(0xE6BE72),tA=new THREE.Color(0xF08A62),cB=new THREE.Color(0xC99A4B),tB=new THREE.Color(0xD2713F),tmp=new THREE.Color();
+ function setTint(k){
+  tmp.copy(cA).lerp(tA,k);gold.color.copy(tmp);m.faceMat.color.copy(tmp);
+  tmp.copy(cB).lerp(tB,k);m.sideMat.color.copy(tmp);
+ }
 
  /* Рот: полоска из вершин, которая каждый кадр перестраивается под текущую эмоцию */
  var MN=24,TN=14;
@@ -1050,33 +1363,87 @@ function buildFace(m,zFront){
  }
  function hideTears(){for(var i=0;i<tears.length;i++){tears[i].state=0;tears[i].drop.visible=false;tears[i].streak.visible=false}}
 
- return {face:face,eyes:[eyeL,eyeR],browL:browL,browR:browR,updateMouth:updateMouth,updateTears:updateTears,hideTears:hideTears,
-  cur:resolve(EMO.calm),tgt:resolve(EMO.calm)};
+ return {face:face,eyes:[eyeL,eyeR],browL:browL,browR:browR,cheeks:cheeks,arms:[armL,armR],setTint:setTint,
+  updateMouth:updateMouth,updateTears:updateTears,hideTears:hideTears,cur:resolve(EMO.calm),tgt:resolve(EMO.calm)};
 }
 
-/* ----- управление эмоциями ----- */
+/* ---------- Состояния и реакции ---------- */
 function setTarget(name){mascotChar.tgt=resolve(EMO[name]||EMO.calm)}
+function setMoodLabel(name){
+ var el=document.getElementById("bonusMood");
+ if(!el)return;
+ el.textContent=MOODTXT[name]||"";
+ el.classList.remove("pop");void el.offsetWidth;el.classList.add("pop");
+}
+function spawnFx(sym,x,y){
+ var host=document.getElementById("bonusStage");
+ if(!host||reduceMotion||!bonusActive())return;
+ if(host.querySelectorAll(".bfx").length>8)return;
+ var el=document.createElement("span");
+ el.className="bfx";el.textContent=sym;el.style.left=x+"px";el.style.top=y+"px";
+ host.appendChild(el);
+ el.addEventListener("animationend",function(){if(el.parentNode)el.parentNode.removeChild(el)});
+}
+var FXSYM={scared:"!",angry:"!!",laugh:"ха-ха",sad:"…",joy:"✦",greet:"✦",content:"♡",admire:"♡",joyTears:"✦",surprise:"?!"};
+function fxFor(name){
+ var host=document.getElementById("bonusStage");
+ if(!host||!FXSYM[name])return;
+ spawnFx(FXSYM[name],host.clientWidth*(.5+(Math.random()-.5)*.25),host.clientHeight*.2);
+}
 function emote(name,dur){
  if(!mascotChar||!EMO[name])return;
  var e=EMO[name],now=performance.now();
- setTarget(name);
- lastEmoName=name;emoUntil=now+dur;
+ setTarget(name);mood=name;lastEmoName=name;emoUntil=now+dur;
  jumpPower=e.jump||0;
  if(jumpPower>0&&!reduceMotion)reactStart=now;
+ setMoodLabel(name);
 }
-function autoEmote(now){
- var list=["joy","wink","surprise","laugh","admire","joy","wink","sad"],name=list[Math.floor(Math.random()*list.length)];
- if(name===lastEmoName)name="joy";
- emote(name,2400);
- nextAuto=now+7000+Math.random()*6000;
+/* Главный вход для реакций: учитывает важность, чтобы слабая анимация не перебивала сильную */
+function react(name,dur,snd,force){
+ if(!mascotChar||!EMO[name])return false;
+ var now=performance.now();
+ if(!force&&now<lockUntil&&(PRI[name]||0)<(PRI[mood]||0))return false;
+ emoQueue=[];
+ emote(name,dur);
+ lockUntil=now+Math.min(LOCK[name]||0,dur);
+ if(snd&&bonusActive())Sound.play(snd);
+ fxFor(name);
+ if(reduceMotion){renderStatic();if(dur<1e6)setTimeout(renderStatic,dur+60)}
+ return true;
 }
+function afterEmote(now){
+ var prev=mood;
+ if(emoQueue.length){var q=emoQueue.shift();emote(q[0],q[1]);return}
+ if(prev==="laugh"){emote("joy",1500);return}
+ if(prev==="angry"){emote("calm",1000);if(bonusActive())Sound.play("sigh");return}
+ emoUntil=0;setTarget("calm");mood="calm";setMoodLabel("calm");
+ nextAuto=now+4500+Math.random()*4500;
+}
+function autoIdle(now){
+ var list=["smile","wink","curious","hop","smile","wink","curious"],name=list[Math.floor(Math.random()*list.length)];
+ if(name===lastIdle)name=list[(list.indexOf(name)+1)%list.length];
+ if(name===lastIdle)name="smile";
+ lastIdle=name;
+ react(name,name==="hop"?800:1800+Math.random()*900);
+ nextAuto=now+4500+Math.random()*5000;
+}
+function enterBonus(){
+ var now=performance.now();
+ lastInteract=now;taps=[];pet=0;revs=[];scaredStreak=0;
+ try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.disableVerticalSwipes)tg.disableVerticalSwipes()}catch(e){}
+ if(mascotChar)react("greet",2500,"greet",true);else greetWanted=true;
+}
+window.ravoBonusLeave=function(){
+ wasBonus=false;Sound.stop();
+ try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.enableVerticalSwipes)tg.enableVerticalSwipes()}catch(e){}
+ if(mascotChar&&(PRI[mood]||0)>=2)emote("calm",800);
+};
 function playEvent(name){
  if(!mascotChar)return;
- emoQueue=[];
- if(name==="bonus")emote("joyTears",3400);
- else if(name==="purchase")emote("joy",3000);
- else if(name==="gift"){emote("surprise",900);emoQueue=[["admire",3000]]}
- else if(EMO[name])emote(name,2600);
+ if(name==="bonus")react("joyTears",3400,"joy",true);
+ else if(name==="purchase")react("joy",3000,"joy",true);
+ else if(name==="gift"){react("surprise",900,"gasp",true);emoQueue=[["admire",3000]]}
+ else if(EMO[name])react(name,2600,null,true);
  if(reduceMotion)renderStatic();else mascotStartLoop();
 }
 function flushPending(){
@@ -1084,7 +1451,7 @@ function flushPending(){
  pending=null;
 }
 function queueEmote(name){
- if(!mascotChar||!profileActive()){pending={name:name,ts:Date.now()};return}
+ if(!mascotChar||!viewActive()){pending={name:name,ts:Date.now()};return}
  playEvent(name);
 }
 window.ravoMascotEmote=function(name){try{queueEmote(name)}catch(e){console.warn("RAVO 3D emote:",e)}};
@@ -1104,13 +1471,19 @@ window.ravoMascotNotify=function(p){
  }catch(e){console.warn("RAVO 3D notify:",e)}
 };
 
-/* ----- один шаг анимации ----- */
+/* ---------- Один шаг анимации ---------- */
 function step(now,dt,snap){
- var c=mascotChar,m=mascot,cu=c.cur,tg=c.tgt,i,k;
- if(emoUntil&&now>emoUntil){
-  if(emoQueue.length){var q=emoQueue.shift();emote(q[0],q[1])}
-  else{emoUntil=0;setTarget("calm");nextAuto=now+6000+Math.random()*7000}
- }else if(!emoUntil&&!reduceMotion&&now>nextAuto){autoEmote(now)}
+ var c=mascotChar,m=mascot,cu=c.cur,tg,i,k,bon=bonusActive();
+
+ if(emoUntil&&now>emoUntil)afterEmote(now);
+ if(!reduceMotion&&!snap){
+  if((PRI[mood]||0)<=1&&now>nextAuto)autoIdle(now);
+  /* долго без внимания — грустит и тихо вздыхает */
+  if(bon&&(PRI[mood]||0)<=1&&now-lastInteract>25000){react("sad",1e9,"sigh",true);nextSigh=now+11000;sighStart=now}
+  if(bon&&mood==="sad"&&now>nextSigh){Sound.play("sigh");sighStart=now;nextSigh=now+12000+Math.random()*4000}
+ }
+ pet=Math.max(0,pet-dt*90);
+
  tg=c.tgt;
  var kf=snap?1:1-Math.exp(-dt*9),km=snap?1:1-Math.exp(-dt*7);
  for(i=0;i<KEYS.length;i++){k=KEYS[i];cu[k]+=(tg[k]-cu[k])*(k.charAt(0)==="m"?km:kf)}
@@ -1131,6 +1504,7 @@ function step(now,dt,snap){
   if(now>nextSacc){wx=(Math.random()-.5)*.9;wy=(Math.random()-.5)*.5;nextSacc=now+1200+Math.random()*1800}
   gtx=reduceMotion?0:wx;gty=reduceMotion?0:wy;
  }
+ gty+=-.55*cu.droop;gtx*=(1-.5*cu.droop);
  var kg=snap?1:1-Math.exp(-dt*10);
  gaze.x+=(gtx-gaze.x)*kg;gaze.y+=(gty-gaze.y)*kg;
 
@@ -1154,17 +1528,42 @@ function step(now,dt,snap){
  c.updateMouth(cu);
  if(reduceMotion)c.hideTears();else c.updateTears(dt,cu.tearRate);
 
+ /* щёки и цвет */
+ for(i=0;i<2;i++){
+  var ch=c.cheeks[i];
+  ch.visible=cu.puff>.02;
+  if(ch.visible)ch.scale.setScalar(Math.max(.001,cu.puff)*(1+(reduceMotion?0:Math.sin(t*9)*.03)));
+ }
+ if(Math.abs(cu.tint-lastTint)>.01){c.setTint(cu.tint);lastTint=cu.tint}
+
  var g=m.group,mo=reduceMotion?0:1;
  var p=reactStart>0?(now-reactStart)/900:-1,jump=0,sq=0;
  if(p>=0&&p<1){jump=Math.sin(Math.PI*p)*jumpPower*.8;sq=Math.sin(Math.PI*p)}else if(p>=1)reactStart=0;
  var sh=mo*cu.shake*Math.sin(t*44);
+
+ /* топанье: подпрыгивает и качается с ноги на ногу, звук — в момент «удара» */
+ var st=mo*cu.stomp,sb=0,stt=0;
+ if(st>.05){
+  var ph=t*11;sb=Math.abs(Math.sin(ph))*.14*st;stt=Math.sin(ph)*.07*st;
+  var si=Math.floor(ph/Math.PI);
+  if(si!==lastStompIdx){lastStompIdx=si;if(bon&&mood==="angry")Sound.play("stomp")}
+ }
+
+ /* руки */
+ var base=.22+2.28*cu.armU-.14*cu.droop,arm=c.arms;
+ var rT=base+(2.1+Math.sin(t*11)*.4-base)*cu.wave+mo*Math.sin(t*1.3)*.03+sh*.8;
+ var lT=-base-mo*Math.sin(t*1.3+1)*.03-sh*.8;
+ arm[0].rotation.z=lT;arm[1].rotation.z=rT;
+
+ var sg=0,sp=(now-sighStart)/1400;
+ if(mo&&sp>=0&&sp<1)sg=Math.sin(Math.PI*sp)*.05;
+ var br=1+mo*Math.sin(t*2)*.012;
  g.position.x=sh*.5;
- g.position.y=mo*(Math.sin(t*1.4)*.1+jump);
+ g.position.y=mo*(Math.sin(t*1.4)*.1+jump+sb)-.12*cu.droop;
  g.rotation.y=mo*Math.sin(t*.6)*.18+gaze.x*.3;
  g.rotation.x=mo*Math.sin(t*.9)*.03-gaze.y*.08;
- g.rotation.z=sh*.4+mo*Math.sin(t*.5)*.02;
- var br=1+mo*Math.sin(t*2)*.012;
- g.scale.set(1+sq*.04,br-sq*.03,1+sq*.04);
+ g.rotation.z=sh*.4+mo*Math.sin(t*.5)*.02+stt+cu.tilt+.05*cu.droop;
+ g.scale.set(1+sq*.04,(br-sq*.03)*(1-.04*cu.droop)*(1+sg),1+sq*.04);
  m.shadow.scale.setScalar(1.3-jump*.15);
  m.shadow.material.opacity=.5-jump*.15;
  if(m.sparkles){m.sparkles.rotation.y=mo*t*.12;m.sparkles.material.size=.3+.08*cu.heart+sq*.15}
@@ -1172,7 +1571,7 @@ function step(now,dt,snap){
 }
 
 function mascotFrame(now){
- if(!mascot||!mascotChar||document.hidden||!profileActive()||mascot.lost){mascotRunning=false;lastT=0;return}
+ if(!mascot||!mascotChar||document.hidden||!viewActive()||mascot.lost){mascotRunning=false;lastT=0;return}
  var dt=lastT?Math.min((now-lastT)/1000,.05):.016;lastT=now;
  try{step(now,dt,false);mascot.render()}catch(e){console.warn("RAVO 3D frame:",e);mascotRunning=false;return}
  requestAnimationFrame(mascotFrame);
@@ -1187,67 +1586,154 @@ function mascotStartLoop(){
  mascotRunning=true;lastT=0;requestAnimationFrame(mascotFrame);
 }
 
-/* ----- касания и взгляд ----- */
-var tapCount=0,lastTap=0;
-function mascotTap(e,box){
- if(!mascotChar)return;
- var now=performance.now();
- tapCount=(now-lastTap<900)?tapCount+1:1;lastTap=now;
- var r=box.getBoundingClientRect(),ry=r.height?(e.clientY-r.top)/r.height:.5,pool;
- if(tapCount>=4)pool=["laugh"];
- else if(ry<.4)pool=["surprise","wink","joy"];
- else if(ry>.62)pool=["laugh","joy","admire"];
- else pool=["joy","wink","surprise","admire","laugh"];
- var f=pool.filter(function(n){return n!==lastEmoName});
- if(f.length)pool=f;
- var name=pool[Math.floor(Math.random()*pool.length)];
- emoQueue=[];
- emote(name,name==="laugh"?2600:2300);
- try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}catch(x){}
- if(reduceMotion)renderStatic();else mascotStartLoop();
+/* ---------- Касания: нажатие, поглаживание, щекотка ---------- */
+function onTap(dur,now){
+ lastInteract=now;
+ taps=taps.filter(function(t){return now-t<2200});taps.push(now);
+ var n=taps.length;
+ if(mood==="angry"){
+  emoUntil=Math.min(emoUntil+1200,angryStart+7500);
+  Sound.play("stomp");
+  return;
+ }
+ if(mood==="sad"){react("joy",1800,"joy",true);return}
+ if(n>=3){angryStart=now;taps=[];scaredStreak=0;react("angry",4500,"angry",true);return}
+ if(n===2){react("surprise",1300,"gasp");return}
+ if(dur>=220){scaredStreak=0;react("joy",1500,"tickle");return}
+ if(scaredStreak>=2){scaredStreak=0;react("surprise",1300,"gasp");return}
+ scaredStreak++;
+ react("scared",1700,"scared",true);
+}
+function onStroke(e,dx,dist,now,host){
+ var r=host.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ var nx=(e.clientX-(r.left+r.width/2))/(r.width*.42),ny=(e.clientY-(r.top+r.height*.5))/(r.height*.46);
+ if(nx*nx+ny*ny>1)return;                       /* палец не на персонаже */
+ pet=Math.min(pet+dist,1400);
+ var d=dx>3?1:(dx<-3?-1:0);
+ if(d&&strokeDir&&d!==strokeDir)revs.push(now);
+ if(d)strokeDir=d;
+ revs=revs.filter(function(t){return now-t<1400});
+ if(now-lastHeart>320){spawnFx("♡",e.clientX-r.left,e.clientY-r.top);lastHeart=now}
+ if(mood==="angry"){if(pet>260)react("content",2400,"purr",true);return}
+ if(mood==="sad"){react("joy",1800,"joy",true);return}
+ if(revs.length>=5||pet>520){                    /* быстрые движения туда-сюда — щекотка */
+  if(mood==="laugh"){
+   emoUntil=Math.max(emoUntil,now+1400);
+   if(now-lastLaugh>1600){Sound.play("laugh");lastLaugh=now}
+  }else{react("laugh",2600,"laugh",true);lastLaugh=now}
+  return;
+ }
+ if(pet>50){
+  if(mood==="content"){
+   emoUntil=Math.max(emoUntil,now+1500);
+   if(pet>130&&now-lastTickle>700){Sound.play("tickle");lastTickle=now}
+  }else if(mood!=="laugh"&&mood!=="joy"&&mood!=="greet"&&mood!=="scared"&&mood!=="surprise"){
+   react("content",1800,"purr");
+  }
+ }
+}
+function setupBonusInput(host){
+ var down=false,moved=false,sx=0,sy=0,lx=0,ly=0,t0=0;
+ host.addEventListener("pointerdown",function(e){
+  Sound.unlock();
+  lastInteract=performance.now();
+  down=true;moved=false;sx=lx=e.clientX;sy=ly=e.clientY;t0=performance.now();strokeDir=0;
+  try{host.setPointerCapture(e.pointerId)}catch(x){}
+ });
+ host.addEventListener("pointermove",function(e){
+  if(!down)return;
+  var now=performance.now();lastInteract=now;
+  var dx=e.clientX-lx,dy=e.clientY-ly,dist=Math.sqrt(dx*dx+dy*dy);
+  lx=e.clientX;ly=e.clientY;
+  if(!moved){
+   var ddx=e.clientX-sx,ddy=e.clientY-sy;
+   if(Math.sqrt(ddx*ddx+ddy*ddy)>12)moved=true;else return;
+  }
+  onStroke(e,dx,dist,now,host);
+ });
+ host.addEventListener("pointerup",function(){
+  if(!down)return;
+  down=false;
+  var now=performance.now();
+  if(!moved)onTap(now-t0,now);
+ });
+ host.addEventListener("pointercancel",function(){down=false});
+}
+/* На странице профиля персонаж — «превью»: касание открывает страницу BONUS */
+function setupProfileInput(host){
+ var downX=0,downY=0,downT=0;
+ host.addEventListener("pointerdown",function(e){downX=e.clientX;downY=e.clientY;downT=performance.now()});
+ host.addEventListener("pointerup",function(e){
+  if(Math.abs(e.clientX-downX)<10&&Math.abs(e.clientY-downY)<10&&performance.now()-downT<600){
+   if(typeof window.showBonus==="function")window.showBonus();
+  }
+ });
+}
+var docInput=false;
+function ensureInput(host){
+ if(!host||host._ravoInput)return;
+ host._ravoInput=true;
+ if(host.id==="bonusStage")setupBonusInput(host);else setupProfileInput(host);
+ if(!docInput){docInput=true;
+  document.addEventListener("pointermove",setPtr,{passive:true});
+  document.addEventListener("pointerdown",setPtr,{passive:true});
+ }
 }
 function setPtr(e){
- var box=document.getElementById("mascot");
- if(!box||!profileActive())return;
- var r=box.getBoundingClientRect();if(!r.width||!r.height)return;
+ var host=currentHost();
+ if(!host)return;
+ var r=host.getBoundingClientRect();if(!r.width||!r.height)return;
  ptr.x=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width*.6)));
  ptr.y=Math.max(-1,Math.min(1,-(e.clientY-(r.top+r.height*.42))/(r.height*.6)));
  ptr.t=performance.now();
  if(reduceMotion)renderStatic();
 }
-function setupMascotInput(box){
- var downX=0,downY=0,downT=0;
- box.addEventListener("pointerdown",function(e){downX=e.clientX;downY=e.clientY;downT=performance.now()});
- box.addEventListener("pointerup",function(e){
-  if(Math.abs(e.clientX-downX)<10&&Math.abs(e.clientY-downY)<10&&performance.now()-downT<600)mascotTap(e,box);
- });
- document.addEventListener("pointermove",setPtr,{passive:true});
- document.addEventListener("pointerdown",setPtr,{passive:true});
-}
 
+/* ---------- Запуск ---------- */
+function syncBonusEnter(nowBonus){
+ if(nowBonus&&!wasBonus){wasBonus=true;enterBonus()}
+ else if(!nowBonus)wasBonus=false;
+}
 window.ravoMascotStart=function(){
- var box=document.getElementById("mascot");
- if(!box)return;
- if(mascot){flushPending();mascotStartLoop();return}
+ var host=currentHost();
+ if(!host)return;
+ var nowBonus=bonusActive();
+ if(mascot){
+  if(mascot.host!==host){
+   mascot.host.classList.remove("ready");
+   mascot.setHost(host,fitFor(host));
+   host.classList.add("ready");
+   ensureInput(host);
+  }
+  syncBonusEnter(nowBonus);
+  flushPending();
+  mascotStartLoop();
+  if(reduceMotion)renderStatic();
+  return;
+ }
  if(mascotLoading)return;
  mascotLoading=true;
  loadThree(12000).then(function(){
-  if(!profileActive()||mascot)return;
+  var h=currentHost();
+  if(!h||mascot)return;
   var body=getMascotBody();
-  mascot=createScene(box,{geometry:body,letterH:5.3,letterW:4.5,fillH:.74,fillW:.6,camY:.7,shadowY:-2.8,exposure:1.05,shadow:.5,sparkles:true,onLost:function(){box.classList.remove("ready")}});
+  mascot=createScene(h,Object.assign({geometry:body,exposure:1.05,shadow:.5,sparkles:true,onLost:function(){mascot.host.classList.remove("ready")}},fitFor(h)));
   try{
    mascotChar=buildFace(mascot,body.boundingBox.max.z);
   }catch(err){
    console.warn("RAVO 3D face:",err);mascotChar=null;
   }
-  box.classList.add("ready");
+  h.classList.add("ready");
   var now=performance.now();
-  nextBlink=now+2000;nextAuto=now+5000;nextSacc=now+1500;
+  nextBlink=now+2000;nextAuto=now+5000;nextSacc=now+1500;lastInteract=now;
   if(mascotChar){
-   setupMascotInput(box);
+   ensureInput(h);
+   syncBonusEnter(bonusActive());
+   if(greetWanted&&bonusActive()){greetWanted=false;react("greet",2500,"greet",true)}
    flushPending();
   }
-  if(window.ResizeObserver){new ResizeObserver(function(){if(mascot){mascot.resize();if(reduceMotion)renderStatic()}}).observe(box)}
+  if(window.ResizeObserver){new ResizeObserver(function(){if(mascot){mascot.resize();if(reduceMotion)renderStatic()}}).observe(h)}
   if(mascotChar)mascotStartLoop();else mascot.render();
  }).catch(function(err){
   console.warn("RAVO 3D mascot:",err&&err.message);
@@ -1255,7 +1741,13 @@ window.ravoMascotStart=function(){
 };
 
 window.addEventListener("resize",function(){if(mascot){mascot.resize();if(reduceMotion||!mascotRunning)mascot.render()}});
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&mascot&&profileActive())mascotStartLoop()});
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden){hiddenAt=performance.now();Sound.suspend();return}
+ Sound.resume();
+ if(mascot&&viewActive())mascotStartLoop();
+ /* вернулся после долгого отсутствия — радуется и машет */
+ if(mascotChar&&bonusActive()&&performance.now()-hiddenAt>45000){lastInteract=performance.now();react("greet",2500,"greet",true)}
+});
 
 try{runSplash()}catch(e){console.warn("RAVO 3D:",e);var s=document.getElementById("splash");if(s)s.parentNode.removeChild(s)}
 })();
