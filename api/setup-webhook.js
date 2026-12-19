@@ -5,9 +5,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Не хватает переменных в Vercel" });
   }
 
-  if (req.query.key !== TELEGRAM_WEBHOOK_SECRET) {
-    return res.status(401).json({ error: "Неверный ключ" });
-  }
+  
 
   const base = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
 
