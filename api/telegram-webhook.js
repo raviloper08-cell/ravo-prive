@@ -372,9 +372,12 @@ export default async function handler(req, res) {
 
     return res.status(200).send("OK");
 
-  } catch (error) {
-    // Отвечаем 200, чтобы Telegram не слал одно и то же сообщение снова и снова.
+    } catch (error) {
     console.error("Webhook error:", error);
+    const cbId = req.body?.callback_query?.id;
+    if (cbId) {
+      await answer(cbId, "Ошибка: " + String(error.message).slice(0, 150), true);
+    }
     return res.status(200).send("OK");
   }
 }
