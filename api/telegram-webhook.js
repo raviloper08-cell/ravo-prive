@@ -23,9 +23,7 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Нет переменных в Vercel" });
     }
 
-    if (req.query.setup !== S) {
-      return res.status(401).json({ error: "Неверный ключ" });
-    }
+    
 
     const base = `https://api.telegram.org/bot${T}`;
 
