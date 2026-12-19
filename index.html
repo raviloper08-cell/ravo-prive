@@ -807,7 +807,7 @@ async function submitCheckout(event){
  const name=document.getElementById("customerName").value.trim(),phone=document.getElementById("customerPhone").value.trim();
  if(!name||!phone){message.textContent="Заполни имя и номер телефона.";return}
  const quantities={};cart.forEach(p=>{const id=String(p.id);quantities[id]=(quantities[id]||0)+1});
- const items=Object.entries(quantities).map(([id,quantity])=>({id,quantity}));
+ const items=Object.entries(quantities).map(([id,quantity])=>({product_id:id,quantity}));
  button.disabled=true;button.textContent="ОТПРАВЛЯЕМ...";message.textContent="Отправляем заказ...";
  try{
   const tg=window.Telegram&&window.Telegram.WebApp;
