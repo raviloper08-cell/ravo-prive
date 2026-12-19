@@ -1,25 +1,18 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 
-function verifyWebhook(req, token) {
+function verifyWebhook(req, secret) {
   const received = req.headers["x-telegram-bot-api-secret-token"];
-  const expected = createHash(token);
 
-  if (!received || !expected) return false;
+  if (!received || !secret) return false;
 
   try {
     return timingSafeEqual(
       Buffer.from(received),
-      Buffer.from(expected)
+      Buffer.from(secret)
     );
   } catch {
     return false;
   }
-}
-
-function createHash(token) {
-  return createHmac("sha256", token)
-    .update("WebAppData")
-    .digest("hex");
 }
 
 export default async function handler(req, res) {
@@ -31,19 +24,21 @@ export default async function handler(req, res) {
     SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY,
     TELEGRAM_BOT_TOKEN,
-    TELEGRAM_ADMIN_CHAT_ID
+    TELEGRAM_ADMIN_CHAT_ID,
+    TELEGRAM_WEBHOOK_SECRET
   } = process.env;
 
   if (
     !SUPABASE_URL ||
     !SUPABASE_SERVICE_ROLE_KEY ||
     !TELEGRAM_BOT_TOKEN ||
-    !TELEGRAM_ADMIN_CHAT_ID
+    !TELEGRAM_ADMIN_CHAT_ID ||
+    !TELEGRAM_WEBHOOK_SECRET
   ) {
     return res.status(500).send("Missing environment variables");
   }
 
-  if (!verifyWebhook(req, TELEGRAM_BOT_TOKEN)) {
+  if (!verifyWebhook(req, TELEGRAM_WEBHOOK_SECRET)) {
     return res.status(401).send("Unauthorized");
   }
 
