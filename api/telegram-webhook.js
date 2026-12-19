@@ -16,6 +16,38 @@ function verifyWebhook(req, secret) {
 }
 
 export default async function handler(req, res) {
+    if (req.method === "GET" && req.query?.setup) {
+    const { TELEGRAM_BOT_TOKEN: T, TELEGRAM_WEBHOOK_SECRET: S } = process.env;
+
+    if (!T || !S) {
+      return res.status(500).json({ error: "Нет переменных в Vercel" });
+    }
+
+    if (req.query.setup !== S) {
+      return res.status(401).json({ error: "Неверный ключ" });
+    }
+
+    const base = `https://api.telegram.org/bot${T}`;
+
+    const set = await (await fetch(`${base}/setWebhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: "https://ravo-priv.vercel.app/api/telegram-webhook",
+        secret_token: S,
+        allowed_updates: ["message", "callback_query"]
+      })
+    })).json();
+
+    const info = await (await fetch(`${base}/getWebhookInfo`)).json();
+
+    return res.status(200).json({
+      setWebhook: set,
+      url: info.result?.url,
+      last_error_message: info.result?.last_error_message || null
+    });
+  }
+
   if (req.method !== "POST") {
     return res.status(405).send("Method not allowed");
   }
