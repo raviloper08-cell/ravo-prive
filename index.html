@@ -1884,5 +1884,141 @@ document.addEventListener("visibilitychange",function(){
 try{runSplash()}catch(e){console.warn("RAVO 3D:",e);var s=document.getElementById("splash");if(s)s.parentNode.removeChild(s)}
 })();
 </script>
+<script>
+(function(){
+"use strict";
+var MAXQ=10,KC="ravo_cart_v2",KF="ravo_fav_v1",favMode=false,pruned=false,sending=false,tt=null;
+function $(i){return document.getElementById(i)}
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function haptic(){try{window.Telegram.WebApp.HapticFeedback.impactOccurred("light")}catch(e){}}
+function toast(t){var el=$("ravoToast");if(!el)return;el.textContent=t;el.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){el.classList.remove("show")},2300)}
+function prod(id){for(var i=0;i<products.length;i++)if(String(products[i].id)===id)return products[i];return null}
+function line(id){for(var i=0;i<cart.length;i++)if(cart[i].id===id)return cart[i];return null}
+function lines(){var o=[];cart.forEach(function(i){var p=prod(i.id);if(p)o.push({p:p,qty:i.qty})});return o}
+function count(){return cart.reduce(function(s,i){return s+i.qty},0)}
+function sum(){return lines().reduce(function(s,l){return s+Number(l.p.price||0)*l.qty},0)}
+function save(){lsSet(KC,cart)}
+function sync(bump){var el=$("count");el.textContent=count();if(bump){el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump")}}
+
+var css=document.createElement("style");
+css.textContent=".cartItem{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}"
++".cartItem .ci-name{font:500 20px/1.15 'Cormorant Garamond',serif;color:var(--burgundy)}"
++".cartItem .ci-sum{font-weight:700;font-size:14px;white-space:nowrap;text-align:right}"
++".cartItem .qty{display:inline-flex;align-items:center;gap:4px;background:var(--white);border:1px solid var(--line);border-radius:999px;padding:3px;justify-self:start}"
++".cartItem .qty button{float:none;width:36px;height:36px;min-height:0;padding:0;font-size:20px;line-height:1;display:grid;place-items:center;border-radius:50%;background:transparent}"
++".cartItem .qty span{min-width:26px;text-align:center;font-weight:700;font-size:14px}"
++".cartItem .ci-del{float:none;justify-self:end}"
++"#count.bump{animation:cartBump .5s var(--spring)}@keyframes cartBump{0%{transform:scale(1)}40%{transform:scale(1.5)}100%{transform:scale(1)}}"
++".quick-add.added{background:var(--burgundy);color:#fff}"
++"#ravoToast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:rgba(46,40,39,.92);color:#fff;padding:12px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease),transform .3s var(--ease);z-index:20;max-width:calc(100% - 32px);text-align:center}"
++"#ravoToast.show{opacity:1;transform:translate(-50%,0)}"
++"#successPanel{display:none;position:fixed;inset:0;z-index:11;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px var(--gutter) calc(24px + env(safe-area-inset-bottom));background:rgba(243,236,230,.94);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);animation:sheetIn .45s var(--ease) both}"
++"#successPanel .sp-mark{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--burgundy);color:#fff;font-size:34px;margin-bottom:6px}"
++"#successPanel .sp-num{font:600 22px 'Cormorant Garamond',serif;letter-spacing:2px;color:var(--burgundy)}"
++"#successPanel p{max-width:320px;margin:0 0 14px}#successPanel .add{max-width:340px}"
++"#successPanel .sp-sec{background:transparent;color:var(--burgundy);box-shadow:none;border:1px solid var(--line)}";
+document.head.appendChild(css);
+document.body.insertAdjacentHTML("beforeend",'<div id="ravoToast"></div><div id="successPanel"><div class="sp-mark">✓</div><h2 class="profile-title">Заказ принят</h2><div class="sp-num" id="spNum"></div><p class="profile-muted" id="spText"></p><button class="add" onclick="ravoCloseSuccess()">ВЕРНУТЬСЯ В МАГАЗИН</button><button class="add sp-sec" onclick="ravoCloseSuccess();showProfile()">МОИ ЗАКАЗЫ</button></div>');
+var cta=document.querySelector("#cartPanel .add");if(cta)cta.id="cartCta";
+
+cart=[];
+var sc=lsGet(KC);
+if(Array.isArray(sc))sc.forEach(function(i){if(!i||i.id==null)return;var id=String(i.id),q=Math.floor(Number(i.qty));if(!(q>=1))return;q=Math.min(q,MAXQ);var l=line(id);if(l)l.qty=Math.min(MAXQ,l.qty+q);else cart.push({id:id,qty:q})});
+var fs=lsGet(KF);if(Array.isArray(fs))fs.forEach(function(x){favorites.add(String(x))});
+sync(false);
+
+function prune(){pruned=true;var n=cart.length;cart=cart.filter(function(i){return prod(i.id)});save();sync(false);if(cart.length<n)toast("Часть товаров больше недоступна и убрана из корзины")}
+
+window.add=function(id){
+ id=String(id);if(!prod(id))return;
+ var l=line(id);
+ if(l){if(l.qty>=MAXQ){toast("Максимум "+MAXQ+" шт. одного товара");return}l.qty++}else cart.push({id:id,qty:1});
+ save();sync(true);haptic();
+ var ev=window.event,t=ev&&ev.target&&ev.target.closest?ev.target.closest(".quick-add"):null;
+ if(t){t.textContent="✓";t.classList.add("added");setTimeout(function(){t.textContent="+";t.classList.remove("added")},900)}
+ var b=document.querySelector("#detailContent .add");
+ if(b&&currentProduct&&String(currentProduct.id)===id)b.textContent="В КОРЗИНЕ: "+line(id).qty+" ✓";
+};
+window.removeItem=function(id){id=String(id);cart=cart.filter(function(i){return i.id!==id});save();sync(false);window.updateCart()};
+window.ravoQty=function(id,d){
+ id=String(id);var l=line(id);if(!l)return;var q=l.qty+d;
+ if(q<1){window.removeItem(id);return}
+ if(q>MAXQ){toast("Максимум "+MAXQ+" шт. одного товара");return}
+ l.qty=q;save();sync(false);haptic();window.updateCart();
+};
+window.updateCart=function(){
+ var ls=lines(),box=$("cartItems"),c=$("cartCta");
+ if(!ls.length){box.innerHTML="<p class='profile-muted'>Твоя корзина пока пуста.</p>";$("total").textContent="";if(c)c.style.display="none";return}
+ box.innerHTML=ls.map(function(l){var id=esc(l.p.id);
+  return '<div class="cartItem"><div class="ci-name">'+esc(l.p.name)+'</div><div class="ci-sum">'+money(Number(l.p.price||0)*l.qty)+'</div>'
+  +'<div class="qty"><button type="button" onclick="ravoQty(\''+id+'\',-1)" aria-label="Меньше">−</button><span>'+l.qty+'</span><button type="button" onclick="ravoQty(\''+id+'\',1)" aria-label="Больше">+</button></div>'
+  +'<button type="button" class="ci-del" onclick="removeItem(\''+id+'\')">Удалить</button></div>'}).join("");
+ $("total").textContent="Итого: "+money(sum());if(c)c.style.display="";
+};
+window.openCheckout=function(){
+ if(!lines().length){toast("Сначала добавь товар в корзину");return}
+ $("checkoutTotal").textContent="Итого: "+money(sum());$("checkoutMessage").textContent="";
+ $("cartPanel").style.display="none";$("checkoutPanel").style.display="block";
+ fillCheckoutContacts();if(!telegramProfile&&!authLoading)authenticateTelegram();
+};
+function showSuccess(oid,total,phone){
+ var n=$("spNum");n.textContent=oid?"Заказ №"+String(oid).slice(-8).toUpperCase():"";n.style.display=oid?"block":"none";
+ $("spText").textContent="Сумма заказа: "+money(total)+". Скоро мы свяжемся с тобой по номеру "+phone+"."+(oid?"":" Заказ появится в разделе «Профиль → Мои заказы».");
+ $("successPanel").style.display="flex";
+}
+window.ravoCloseSuccess=function(){$("successPanel").style.display="none"};
+window.submitCheckout=async function(event){
+ event.preventDefault();if(sending)return;
+ var ls=lines();if(!ls.length){toast("Корзина пуста");closeCheckout(false);return}
+ var button=$("submitOrder"),message=$("checkoutMessage");
+ var name=$("customerName").value.trim(),phone=$("customerPhone").value.trim();
+ if(!name||!phone){message.textContent="Заполни имя и номер телефона.";return}
+ if(phone.replace(/\D/g,"").length<7){message.textContent="Проверь номер телефона: слишком короткий.";return}
+ var items=ls.map(function(l){return {product_id:String(l.p.id),quantity:l.qty}}),total=sum();
+ sending=true;button.disabled=true;button.textContent="ОТПРАВЛЯЕМ...";message.textContent="Отправляем заказ...";
+ try{
+  var tg=window.Telegram&&window.Telegram.WebApp;
+  var response=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name,phone:phone,items:items,initData:tg?tg.initData:""})});
+  var result={};try{result=await response.json()}catch(e){}
+  if(!response.ok||!result.success)throw new Error(result.error||"Не удалось отправить заказ. Попробуй ещё раз.");
+  var oid=result.order_id||result.orderId||result.id||(result.order&&(result.order.id||result.order.order_id))||"";
+  if(telegramProfile){telegramProfile.customer_name=name;telegramProfile.phone=phone}
+  cart=[];save();sync(false);window.updateCart();
+  try{if(window.ravoMascotEmote)window.ravoMascotEmote("purchase")}catch(e){}
+  $("checkoutPanel").style.display="none";$("cartPanel").style.display="none";
+  message.textContent="";showSuccess(oid,total,phone);haptic();
+  try{if(telegramProfile)refreshProfile()}catch(e){}
+ }catch(error){
+  console.error(error);
+  var m=error&&error.message||"";
+  message.textContent=/failed to fetch|load failed|network/i.test(m)?"Нет связи. Корзина сохранена — попробуй ещё раз.":(m||"Ошибка отправки. Попробуй ещё раз.");
+ }finally{sending=false;button.disabled=false;button.textContent="ОТПРАВИТЬ ЗАКАЗ"}
+};
+
+window.toggleFavorite=function(id){id=String(id);if(favorites.has(id))favorites.delete(id);else favorites.add(id);lsSet(KF,Array.from(favorites));haptic();window.render()};
+window.render=function(){
+ if(!pruned&&products.length)prune();
+ var q=$("search").value.toLowerCase().trim(),box=$("products");
+ var list=products.filter(function(p){
+  if(favMode&&!favorites.has(String(p.id)))return false;
+  if(!favMode&&selected!=="Все"&&p.category!==selected)return false;
+  return ((p.name||"")+" "+(p.description||"")+" "+(p.category||"")).toLowerCase().indexOf(q)>-1});
+ if(!list.length){box.innerHTML='<div class="empty">'+(favMode?"Пока нет избранных товаров. Нажми ♡ на понравившемся товаре.":(q?"Ничего не найдено. Попробуй другое слово.":"Коллекция скоро пополнится."))+'</div>';return}
+ box.innerHTML=list.map(productCard).join("");
+};
+window.filter=function(cat){favMode=false;selected=cat;buildCategories();window.render()};
+window.resetFilters=function(){favMode=false;selected="Все";$("search").value="";buildCategories();window.render();$("products").scrollIntoView({behavior:"smooth"})};
+window.showFavorites=function(){
+ hideBonusPage();favMode=true;selected="Все";$("search").value="";$("categories").innerHTML="";
+ $("detailPage").classList.remove("active");$("profilePage").classList.remove("active");$("catalogPage").classList.add("active");
+ $("homeTab").classList.remove("active");$("accountTab").classList.remove("active");
+ window.render();$("products").scrollIntoView({behavior:"smooth"});
+};
+$("homeTab").onclick=function(){if(favMode){favMode=false;buildCategories();window.render()}showCatalog()};
+$("search").oninput=function(){if(favMode){favMode=false;buildCategories()}window.render()};
+if(products.length)window.render();
+})();
+</script>
 </body>
 </html>
