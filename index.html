@@ -2183,5 +2183,53 @@ $("aiMsgs").addEventListener("click",function(e){
 });
 })();
 </script>
+<script>
+(function(){
+"use strict";
+function $(i){return document.getElementById(i)}
+var shown=null,raf=0;
+var css=document.createElement("style");
+css.textContent=".rb-card{position:relative;overflow:hidden;margin-top:14px;padding:20px 20px 18px;border-radius:var(--r-l);text-align:left;color:#fff;background:linear-gradient(135deg,#3d2a52 0%,#5b3a5e 45%,#6B4650 100%);box-shadow:var(--shadow-float),inset 0 1px 0 rgba(255,255,255,.25)}"
++".rb-card:before{content:'';position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(230,190,114,.35),transparent 65%)}"
++".rb-card:after{content:'';position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent)}"
++".rb-card>*{position:relative;z-index:1}"
++".rb-top{display:flex;justify-content:space-between;align-items:center}"
++".rb-mark{font:600 38px/1 'Cormorant Garamond',serif;background:linear-gradient(135deg,#f4dca0,#c8974a 55%,#f1d48f);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}"
++".rb-club{font-size:10px;letter-spacing:3px;color:var(--sand);font-weight:600}"
++".rb-name{font:500 26px/1.1 'Cormorant Garamond',serif;margin:26px 0 4px;overflow-wrap:anywhere}"
++".rb-user{font-size:12px;color:var(--sand);min-height:16px}"
++".rb-row{display:flex;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18)}"
++".rb-row div{flex:1;min-width:0}.rb-row small{display:block;font-size:10px;letter-spacing:1px;color:var(--sand);margin-bottom:4px}"
++".rb-row b{display:block;font-size:14px;font-weight:700;overflow-wrap:anywhere}"
++".bonus-card{border-radius:var(--r-l)}.bonus-points{font-size:52px;line-height:1.05}";
+document.head.appendChild(css);
+var bc=document.querySelector("#bonusPage .bonus-card");
+if(bc)bc.insertAdjacentHTML("afterend",'<div class="rb-card" id="rbCard" style="display:none"></div>');
+
+function count(el,to){
+ to=Number(to||0);
+ var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(reduce||shown===to){el.textContent=money(to);shown=to;return}
+ var from=shown===null?0:shown,t0=performance.now(),D=Math.min(1400,500+Math.abs(to-from));
+ shown=to;cancelAnimationFrame(raf);
+ (function f(now){var k=Math.min((now-t0)/D,1),e=1-Math.pow(1-k,3);el.textContent=money(Math.round(from+(to-from)*e));if(k<1)raf=requestAnimationFrame(f)})(t0);
+}
+function update(p){
+ var card=$("rbCard");if(!card||!p)return;
+ var name=[p.first_name,p.last_name].filter(Boolean).join(" ")||p.customer_name||"Покупатель RAVO";
+ var st=String(p.subscription_status||"inactive").toLowerCase(),exp=p.subscription_expires_at?new Date(p.subscription_expires_at).getTime():null;
+ var active=st==="active"&&!(exp!==null&&!isNaN(exp)&&exp<Date.now());
+ var plan=active?getPlanName(p.subscription_plan):"Без подписки";
+ card.innerHTML='<div class="rb-top"><span class="rb-mark">R</span><span class="rb-club">RAVO PRIVÉ</span></div>'
+  +'<div class="rb-name">'+esc(name)+'</div><div class="rb-user">'+(p.username?"@"+esc(p.username):"")+'</div>'
+  +'<div class="rb-row"><div><small>ПОДПИСКА</small><b>'+esc(plan)+'</b></div><div><small>БОНУСЫ</small><b>'+money(p.bonus_balance)+'</b></div><div><small>ЗАКАЗОВ</small><b>'+Number(p.total_orders||0).toLocaleString("ru-RU")+'</b></div></div>';
+ card.style.display="block";
+ var el=$("bonusBalance");if(el)count(el,p.bonus_balance);
+}
+var od=window.displayProfile;
+window.displayProfile=function(p){od(p);try{update(p)}catch(e){console.warn("RAVO bonus ui:",e)}};
+if(typeof telegramProfile!=="undefined"&&telegramProfile)update(telegramProfile);
+})();
+</script>
 </body>
 </html>
