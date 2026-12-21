@@ -2020,5 +2020,71 @@ $("search").oninput=function(){if(favMode){favMode=false;buildCategories()}windo
 if(products.length)window.render();
 })();
 </script>
+<script>
+(function(){
+"use strict";
+var KH="ravo_search_hist";
+function $(i){return document.getElementById(i)}
+function norm(s){return String(s||"").toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9\s]/g," ").replace(/\s+/g," ").trim()}
+function words(s){var w=norm(s);return w?w.split(" "):[]}
+function lev(a,b){var m=a.length,n=b.length,i,j,p=[],c,pr;for(j=0;j<=n;j++)p[j]=j;for(i=1;i<=m;i++){pr=p[0];p[0]=i;for(j=1;j<=n;j++){c=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=c}}return p[n]}
+function wd(q,w){if(w.indexOf(q)>-1)return 0;var t=q.length>=8?2:(q.length>=5?1:0);if(!t)return 99;var d=Math.min(lev(q,w.slice(0,q.length)),lev(q,w));return d<=t?d:99}
+function fuzzy(text,qw){var pw=words(text),tot=0,i,j,b;for(i=0;i<qw.length;i++){b=99;for(j=0;j<pw.length;j++)b=Math.min(b,wd(qw[i],pw[j]));if(b===99)return -1;tot+=b}return tot}
+function hist(){var h=null;try{h=JSON.parse(localStorage.getItem(KH))}catch(e){}return Array.isArray(h)?h:[]}
+function saveHist(q){q=String(q||"").trim();if(q.length<2)return;var h=hist().filter(function(x){return norm(x)!==norm(q)});h.unshift(q);try{localStorage.setItem(KH,JSON.stringify(h.slice(0,8)))}catch(e){}}
+
+var css=document.createElement("style");
+css.textContent="#sugg{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:7;background:var(--white);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-float);overflow:hidden}"
++"#sugg .sg-i{padding:13px 18px;font-size:14px;border-top:1px solid var(--line);cursor:pointer}#sugg .sg-i:first-child{border-top:0}#sugg .sg-i:active{background:rgba(107,70,80,.08)}"
++"#sugg .sg-h{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 4px;font-size:11px;letter-spacing:1px;color:var(--muted)}"
++"#sugg .sg-h button{background:none;border:0;color:var(--burgundy);font-size:12px;padding:6px 0}"
++".products .status.sr{padding:0 0 2px;font-size:13px;text-align:left}";
+document.head.appendChild(css);
+$("search").parentNode.insertAdjacentHTML("beforeend",'<div id="sugg"></div>');
+
+var baseRender=window.render;
+window.render=function(){
+ baseRender();
+ var q=$("search").value.trim(),qw=words(q),box=$("products");
+ if(!qw.length)return;
+ if(box.innerHTML.indexOf('class="empty"')>-1){
+  var r=[];products.forEach(function(p){if(selected!=="Все"&&p.category!==selected)return;var s=fuzzy((p.name||"")+" "+(p.category||"")+" "+(p.description||""),qw);if(s>=0)r.push({p:p,s:s})});
+  r.sort(function(a,b){return a.s-b.s});
+  if(r.length)box.innerHTML='<div class="status sr">Точных совпадений нет. Возможно, ты искал:</div>'+r.map(function(x){return productCard(x.p)}).join("");
+  return;
+ }
+ var n=(box.innerHTML.match(/class="product"/g)||[]).length;
+ box.insertAdjacentHTML("afterbegin",'<div class="status sr">Найдено: '+n+' по запросу «'+esc(q)+'»</div>');
+};
+
+function hide(){$("sugg").style.display="none"}
+function showSugg(){
+ var q=$("search").value.trim(),box=$("sugg"),h="";
+ if(!q){
+  var hs=hist();
+  if(hs.length)h='<div class="sg-h"><span>Недавние запросы</span><button type="button" data-clear="1">Очистить</button></div>'+hs.map(function(x){return '<div class="sg-i" data-q="'+esc(x)+'">↺ '+esc(x)+'</div>'}).join("");
+ }else{
+  var qw=words(q),r=[];
+  products.forEach(function(p){var s=fuzzy((p.name||"")+" "+(p.category||""),qw);if(s>=0)r.push({n:p.name,s:s})});
+  r.sort(function(a,b){return a.s-b.s});
+  h=r.slice(0,5).map(function(x){return '<div class="sg-i" data-q="'+esc(x.n)+'">⌕ '+esc(x.n)+'</div>'}).join("");
+ }
+ box.innerHTML=h;box.style.display=h?"block":"none";
+}
+var inp=$("search"),prev=inp.oninput;
+inp.oninput=function(e){if(prev)prev.call(this,e);showSugg()};
+inp.addEventListener("focus",showSugg);
+inp.addEventListener("blur",function(){setTimeout(hide,150)});
+inp.addEventListener("keydown",function(e){if(e.key==="Enter"){saveHist(inp.value);hide();inp.blur();$("products").scrollIntoView({behavior:"smooth"})}});
+$("sugg").addEventListener("pointerdown",function(e){e.preventDefault()});
+$("sugg").addEventListener("click",function(e){
+ var t=e.target.closest?e.target.closest("[data-clear],[data-q]"):null;if(!t)return;
+ if(t.getAttribute("data-clear")){try{localStorage.removeItem(KH)}catch(x){}showSugg();return}
+ inp.value=t.getAttribute("data-q");saveHist(inp.value);inp.oninput();hide();$("products").scrollIntoView({behavior:"smooth"});
+});
+var op=window.openProduct;
+window.openProduct=function(){saveHist(inp.value);return op.apply(this,arguments)};
+})();
+</script>
 </body>
 </html>
