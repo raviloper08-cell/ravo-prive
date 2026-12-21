@@ -2231,5 +2231,646 @@ window.displayProfile=function(p){od(p);try{update(p)}catch(e){console.warn("RAV
 if(typeof telegramProfile!=="undefined"&&telegramProfile)update(telegramProfile);
 })();
 </script>
+(function () {
+"use strict";
+
+/* RAVO PRIVÉ — THEMES STUDIO */
+
+if (window.__RAVO_THEMES_INIT__) return;
+window.__RAVO_THEMES_INIT__ = true;
+
+var KEY = "ravo_theme_v1";
+var CATS = ["Все","Abstract","Amethyst","Rose","Dark","Minimal","Seasonal"];
+var wpCat = "Все";
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function validColor(v) {
+  return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+}
+
+function h2r(h) {
+  var n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function r2h(a) {
+  return "#" + a.map(function (v) {
+    return Math.round(Math.max(0, Math.min(255, v)))
+      .toString(16).padStart(2, "0");
+  }).join("");
+}
+
+function lum(h) {
+  var c = h2r(h).map(function (v) {
+    v /= 255;
+    return v <= 0.03928
+      ? v / 12.92
+      : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+function contrast(a, b) {
+  var x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function mix(a, b, t) {
+  var x = h2r(a), y = h2r(b);
+  return r2h(x.map(function (v, i) {
+    return v + (y[i] - v) * t;
+  }));
+}
+
+function ensureContrast(fg, bg, min) {
+  if (contrast(fg, bg) >= min) return fg;
+
+  var black = "#000000";
+  var white = "#FFFFFF";
+  var target = contrast(black, bg) >= contrast(white, bg)
+    ? black : white;
+
+  var low = 0, high = 1;
+
+  for (var i = 0; i < 20; i++) {
+    var mid = (low + high) / 2;
+    var candidate = mix(fg, target, mid);
+
+    if (contrast(candidate, bg) >= min) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+
+  return mix(fg, target, high);
+}
+
+function readable(bg) {
+  return contrast("#2E2827", bg) >= 7
+    ? "#2E2827"
+    : "#FFFFFF";
+}
+
+function tokens(c) {
+  var dark = lum(c.bg) < 0.2;
+
+  var text = readable(c.bg);
+  var muted = ensureContrast(mix(text, c.bg, 0.4), c.bg, 4.5);
+  var brand = ensureContrast(c.main, c.bg, 4.5);
+  var accent = ensureContrast(c.accent, c.bg, 3);
+  var buttonText = ensureContrast(readable(c.btn), c.btn, 4.5);
+
+  return {
+    dark: dark,
+    ivory: c.bg,
+    paper: c.card,
+    white: dark ? mix(c.card, "#FFFFFF", 0.06) : mix(c.card, "#FFFFFF", 0.55),
+    espresso: text,
+    muted: muted,
+    line: mix(c.bg, text, dark ? 0.18 : 0.1),
+    burgundy: brand,
+    rose: accent,
+    sand: mix(c.accent, c.bg, 0.55),
+    btn: c.btn,
+    btnText: buttonText
+  };
+}
+
+var TH = [
+  {id:"pure",n:"PURE",c:{main:"#6B4650",accent:"#B58D91",btn:"#6B4650",bg:"#F3ECE6",card:"#FAF6F2"}},
+  {id:"rose",n:"ROSE DREAM",c:{main:"#A24A66",accent:"#D98FA0",btn:"#B5506E",bg:"#FBEFF0",card:"#FFF7F7"}},
+  {id:"amethyst",n:"AMETHYST",c:{main:"#5E3A8C",accent:"#A98BD0",btn:"#6B42A0",bg:"#F2EDF8",card:"#F9F6FD"}},
+  {id:"royale",n:"ROYALE",c:{main:"#E6BE72",accent:"#B66A86",btn:"#8E3B5A",bg:"#1E1320",card:"#2A1B2D"}},
+  {id:"midnight",n:"MIDNIGHT",c:{main:"#B9AEFF",accent:"#8E86E8",btn:"#5B50D6",bg:"#12112B",card:"#1B1A3A"}},
+  {id:"mint",n:"MINT CLOUD",c:{main:"#2F6B57",accent:"#6FB59A",btn:"#2F6B57",bg:"#EEF7F2",card:"#F6FBF8"}}
+];
+
+var PAL = [
+  {main:"#B5486A",accent:"#F2A6BB",btn:"#C9577A",bg:"#FFF1F4",card:"#FFF9FA"},
+  {main:"#1F5F8B",accent:"#7FB8DA",btn:"#2670A3",bg:"#EDF6FB",card:"#F7FBFE"},
+  {main:"#8A6420",accent:"#D9B26A",btn:"#9A7226",bg:"#FAF3E4",card:"#FFFBF2"},
+  {main:"#2E5A3C",accent:"#8DB596",btn:"#356B47",bg:"#EEF4EC",card:"#F7FAF6"},
+  {main:"#333333",accent:"#999999",btn:"#222222",bg:"#F2F2F2",card:"#FFFFFF"},
+  {main:"#E8E8E8",accent:"#888888",btn:"#444444",bg:"#121212",card:"#1E1E1E"}
+];
+
+var WP = [
+  {id:"none",n:"Без фона",c:"Minimal",css:""},
+  {id:"soft",n:"Градиент",c:"Minimal",css:"linear-gradient(160deg,#f6d9e0,#e6d9f5 50%,#d9ecf5)"},
+  {id:"pearl",n:"Жемчуг",c:"Rose",css:"radial-gradient(circle at 20% 15%,rgba(255,255,255,.95),transparent 35%),radial-gradient(circle at 80% 30%,rgba(255,236,240,.9),transparent 40%),radial-gradient(circle at 40% 85%,rgba(240,226,255,.85),transparent 45%),#efe3e6"},
+  {id:"waves",n:"Волны",c:"Abstract",css:"repeating-radial-gradient(circle at 10% -10%,rgba(168,139,208,.35) 0,rgba(168,139,208,.35) 38px,transparent 38px,transparent 76px),linear-gradient(180deg,#efe6fa,#f9e8ee)"},
+  {id:"spots",n:"Световые пятна",c:"Abstract",css:"radial-gradient(circle at 15% 20%,rgba(230,190,114,.55),transparent 35%),radial-gradient(circle at 85% 40%,rgba(181,141,145,.5),transparent 40%),radial-gradient(circle at 40% 90%,rgba(142,134,232,.45),transparent 45%),#f4ede8"},
+  {id:"blur",n:"Размытые цвета",c:"Abstract",css:"linear-gradient(120deg,#ffd6e0,#d6c9ff 40%,#c9ecff 70%,#fff3d1)"},
+  {id:"ame",n:"Аметист",c:"Amethyst",css:"radial-gradient(circle at 20% 10%,rgba(190,150,255,.6),transparent 45%),radial-gradient(circle at 85% 70%,rgba(120,80,200,.5),transparent 50%),linear-gradient(160deg,#e6dcf7,#b9a3e3)"},
+  {id:"rose",n:"Rose",c:"Rose",css:"radial-gradient(circle at 80% 10%,rgba(255,255,255,.8),transparent 40%),linear-gradient(160deg,#ffd9e2,#f2a9bd)"},
+  {id:"cosmic",n:"Космос",c:"Dark",size:"160px 120px",css:"radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 130px 20px,#e6d8ff,transparent),radial-gradient(circle at 30% 20%,rgba(140,90,220,.6),transparent 50%),radial-gradient(circle at 80% 80%,rgba(70,40,140,.7),transparent 55%),#140a2a"},
+  {id:"night",n:"Ночь",c:"Dark",css:"radial-gradient(circle at 70% 10%,rgba(100,90,220,.45),transparent 50%),linear-gradient(180deg,#1b1a3a,#0d0c22)"},
+  {id:"winter",n:"Зима",c:"Seasonal",css:"radial-gradient(circle at 25% 15%,rgba(255,255,255,.9),transparent 40%),linear-gradient(160deg,#e4eefb,#cfe0f5)"},
+  {id:"spring",n:"Весна",c:"Seasonal",css:"radial-gradient(circle at 80% 15%,rgba(255,255,255,.8),transparent 40%),linear-gradient(160deg,#e3f5e6,#f7dfe8)"},
+  {id:"autumn",n:"Осень",c:"Seasonal",css:"radial-gradient(circle at 20% 20%,rgba(255,230,190,.8),transparent 45%),linear-gradient(160deg,#f6dcc0,#e3a87a)"}
+];
+
+var DEF = {
+  theme:"pure",
+  custom:null,
+  wp:"none",
+  drift:false,
+  veil:55,
+  glass:false,
+  anim:"normal"
+};
+
+var K = ["main","accent","btn","bg","card"];
+var LAB = {
+  main:"Основной",
+  accent:"Акцент",
+  btn:"Кнопки",
+  bg:"Фон",
+  card:"Карточки"
+};
+
+function load() {
+  var s = {};
+
+  try {
+    s = JSON.parse(localStorage.getItem(KEY)) || {};
+  } catch (e) {
+    s = {};
+  }
+
+  var o = Object.assign({}, DEF);
+
+  if (TH.some(function (t) { return t.id === s.theme; })) {
+    o.theme = s.theme;
+  }
+
+  if (s.custom && K.every(function (k) {
+    return validColor(s.custom[k]);
+  })) {
+    o.custom = Object.assign({}, s.custom);
+  }
+
+  if (WP.some(function (w) { return w.id === s.wp; })) {
+    o.wp = s.wp;
+  }
+
+  o.drift = s.drift === true;
+  o.glass = s.glass === true;
+
+  if (["normal","smooth","minimal","off"].indexOf(s.anim) !== -1) {
+    o.anim = s.anim;
+  }
+
+  var v = Number(s.veil);
+  if (s.veil != null && Number.isFinite(v)) {
+    o.veil = Math.max(0, Math.min(100, v));
+  }
+
+  return o;
+}
+
+var S = load();
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(S));
+  } catch (e) {}
+}
+
+function colors() {
+  return S.custom ||
+    TH.filter(function (t) { return t.id === S.theme; })[0].c;
+}
+
+/* STYLES */
+
+var stat = document.createElement("style");
+
+stat.textContent =
+  "html[data-anim=off] *,html[data-anim=off] *:before,html[data-anim=off] *:after{animation:none!important;transition:none!important}" +
+  "html[data-anim=minimal] *,html[data-anim=minimal] *:before,html[data-anim=minimal] *:after{animation:none!important;transition-duration:.15s!important}" +
+  "html.rv-switching *{transition:background-color .5s ease,color .5s ease,border-color .5s ease!important}" +
+  "#tsPanel{display:none;position:fixed;inset:0;z-index:999;flex-direction:column;background:var(--paper);animation:sheetIn .45s ease both}" +
+  ".ts-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid var(--line)}" +
+  ".ts-top b{flex:1;font:600 20px 'Cormorant Garamond',serif;letter-spacing:2px;color:var(--burgundy)}" +
+  ".ts-x{width:44px;height:44px;border-radius:50%;border:0;background:var(--glass);color:var(--burgundy);font-size:26px;padding:0}" +
+  ".ts-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px calc(28px + env(safe-area-inset-bottom))}" +
+  ".ts-h{font:500 24px 'Cormorant Garamond',serif;color:var(--burgundy);margin:22px 0 10px}" +
+  ".ts-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ts-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}" +
+  ".ts-theme{text-align:left;background:var(--white);border:1px solid var(--line);border-radius:20px;padding:10px;color:var(--espresso)}" +
+  ".ts-theme.on,.ts-wp.on{outline:2px solid var(--burgundy);outline-offset:1px}" +
+  ".ts-pv{display:block;position:relative;height:96px;border-radius:14px;overflow:hidden;border:1px solid rgba(0,0,0,.08)}" +
+  ".ts-pv i{position:absolute;left:10px;top:12px;right:40px;height:34px;border-radius:10px}.ts-pv b{position:absolute;left:10px;bottom:12px;width:60px;height:20px;border-radius:999px}" +
+  ".ts-pv u{position:absolute;right:12px;bottom:8px;font:600 22px 'Cormorant Garamond',serif;text-decoration:none}" +
+  ".ts-n{display:block;margin-top:8px;font-size:11px;letter-spacing:1px;font-weight:600}" +
+  ".ts-wp{position:relative;height:88px;border-radius:16px;border:1px solid var(--line);padding:0;overflow:hidden}" +
+  ".ts-wp span{position:absolute;left:5px;right:5px;bottom:5px;font-size:10px;font-weight:600;background:rgba(255,255,255,.85);color:#2E2827;border-radius:8px;padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".ts-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}.ts-chips::-webkit-scrollbar{display:none}" +
+  ".ts-chips button,.ts-sw{flex-shrink:0;border-radius:999px;border:1px solid var(--line);background:var(--white);color:var(--burgundy);font-size:12px;font-weight:600;padding:9px 14px}" +
+  ".ts-chips button.on,.ts-sw.on{background:var(--btn);border-color:var(--btn);color:var(--btnText)}" +
+  ".ts-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}" +
+  ".ts-row input[type=color]{width:46px;height:32px;border:0;padding:0;background:none}.ts-row input[type=range]{width:55%}" +
+  ".ts-pals{display:flex;gap:10px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}.ts-pals button{flex-shrink:0;width:44px;height:44px;border-radius:50%;border:2px solid var(--white);box-shadow:0 0 0 1px var(--line);padding:0}" +
+  ".ts-note{font-size:12px;color:var(--muted);min-height:18px;padding-top:8px}" +
+  ".ts-reset{width:100%;margin-top:22px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--burgundy);font-weight:600;padding:15px}" +
+  "#tsPanel button{cursor:pointer;-webkit-tap-highlight-color:transparent}";
+
+document.head.appendChild(stat);
+
+var dyn = document.createElement("style");
+dyn.id = "ravoThemeCss";
+document.head.appendChild(dyn);
+
+var OV =
+  ".add{background:var(--btn);color:var(--btnText);box-shadow:0 8px 20px rgba(0,0,0,.12)}" +
+  ".categories button.active,#count,.product-heart.liked,.ai-u,.ai-av,.ai-bar button,#aiFab{background:var(--btn);border-color:var(--btn);color:var(--btnText)}" +
+  ".topline,.marquee{background:var(--btn);color:var(--btnText)}" +
+  ".editorial{background:var(--burgundy);color:var(--ivory)}" +
+  ".editorial p,.editorial .eyebrow,.editorial-link{color:var(--ivory)}" +
+  "#cartPanel,#checkoutPanel,#aiPanel,#successPanel{background:rgba(var(--bg-rgb),.96)}" +
+  ".close,.ai-x,.product-badge,.product-heart,.quick-add{background:var(--glass)}" +
+  "nav button.active{background:rgba(var(--card-rgb),.8)}" +
+  "input::placeholder{color:var(--muted)}";
+
+var GL =
+  ".profile-box,.order-card,.bonus-card,.collection-note,.ai-a,.ai-card,.ai-chips button,.categories button,.search input,.cartItem .qty{" +
+  "background:rgba(var(--card-rgb),.5);" +
+  "-webkit-backdrop-filter:blur(18px) saturate(160%);" +
+  "backdrop-filter:blur(18px) saturate(160%);" +
+  "border-color:var(--glass-line);" +
+  "box-shadow:inset 0 1px 0 rgba(255,255,255,.25),var(--shadow-soft)}";
+
+/* APPLY THEME */
+
+function apply(animate) {
+  var c = colors();
+  var themed = !!S.custom || S.theme !== "pure";
+  var t = tokens(c);
+  var H = document.documentElement;
+
+  var bg = h2r(t.ivory).join(",");
+  var cd = h2r(t.paper).join(",");
+
+  var css =
+    ":root{--bg-rgb:" + bg +
+    ";--card-rgb:" + cd +
+    ";--btn:" + t.btn +
+    ";--btnText:" + t.btnText + "}";
+
+  if (themed) {
+    css +=
+      ":root{" +
+      "--ivory:" + t.ivory + ";" +
+      "--paper:" + t.ivory + ";" +
+      "--white:" + t.white + ";" +
+      "--sand:" + t.sand + ";" +
+      "--rose:" + t.rose + ";" +
+      "--burgundy:" + t.burgundy + ";" +
+      "--espresso:" + t.espresso + ";" +
+      "--muted:" + t.muted + ";" +
+      "--line:" + t.line + ";" +
+      "--glass:rgba(" + bg + ",.7);" +
+      "--glass-line:" + (t.dark
+        ? "rgba(255,255,255,.12)"
+        : "rgba(255,255,255,.6)") + ";" +
+      "color-scheme:" + (t.dark ? "dark" : "light") +
+      "}" + OV;
+  }
+
+  if (S.glass) css += GL;
+
+  var wp = WP.filter(function (w) {
+    return w.id === S.wp;
+  })[0];
+
+  if (wp && wp.css) {
+    var opacity = (0.85 - S.veil / 100 * 0.5).toFixed(2);
+    var veil = "rgba(" + bg + "," + opacity + ")";
+
+    css +=
+      "body{position:relative;isolation:isolate;}" +
+      "body::before{" +
+      "content:'';" +
+      "position:fixed;" +
+      "inset:0;" +
+      "z-index:-1;" +
+      "pointer-events:none;" +
+      "background:linear-gradient(" + veil + "," + veil + ")," + wp.css + ";" +
+      "background-size:auto," + (wp.size || "cover") + ";" +
+      (S.drift
+        ? "animation:rvDrift 70s ease-in-out infinite alternate;"
+        : "") +
+      "}" +
+      "@keyframes rvDrift{" +
+      "from{transform:translate3d(-2%,-1%,0) scale(1)}" +
+      "to{transform:translate3d(2%,1.5%,0) scale(1.06)}}" +
+      ".search{background:transparent}";
+  }
+
+  if (animate && (S.anim === "normal" || S.anim === "smooth")) {
+    H.classList.add("rv-switching");
+    setTimeout(function () {
+      H.classList.remove("rv-switching");
+    }, 650);
+  }
+
+  H.setAttribute("data-anim", S.anim);
+  dyn.textContent = css;
+
+  try {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", t.ivory);
+  } catch (e) {}
+
+  try {
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      if (tg.setHeaderColor) tg.setHeaderColor(t.ivory);
+      if (tg.setBackgroundColor) tg.setBackgroundColor(t.ivory);
+      if (tg.setBottomBarColor) tg.setBottomBarColor(t.ivory);
+    }
+  } catch (e) {}
+}
+
+/* RENDER */
+
+function note() {
+  var el = $("tsNote");
+  if (!el) return;
+
+  var c = colors();
+  var t = tokens(c);
+  var fx = [];
+
+  if (S.custom) {
+    if (t.burgundy.toLowerCase() !== c.main.toLowerCase()) fx.push("основной");
+    if (t.rose.toLowerCase() !== c.accent.toLowerCase()) fx.push("акцент");
+  }
+
+  el.textContent = fx.length
+    ? "Для читаемости скорректирован цвет: " + fx.join(", ") + "."
+    : "Цвета текста автоматически адаптируются к фону.";
+}
+
+function render() {
+  var b = $("tsBody");
+  if (!b) return;
+
+  var y = b.scrollTop;
+  var c = colors();
+  var h = "";
+
+  h += '<div class="ts-h">Темы</div><div class="ts-grid">';
+
+  h += TH.map(function (t) {
+    var k = t.c;
+
+    return '<button type="button" class="ts-theme' +
+      (!S.custom && S.theme === t.id ? " on" : "") +
+      '" data-th="' + t.id + '">' +
+      '<span class="ts-pv" style="background:' + k.bg + '">' +
+      '<i style="background:' + k.card + '"></i>' +
+      '<b style="background:' + k.btn + '"></b>' +
+      '<u style="color:' + k.main + '">Aa</u>' +
+      '</span><span class="ts-n">' + t.n + '</span></button>';
+  }).join("");
+
+  h += '</div><div class="ts-h">Обои и фон</div><div class="ts-chips">';
+
+  h += CATS.map(function (x) {
+    return '<button type="button" class="' +
+      (x === wpCat ? "on" : "") +
+      '" data-cat="' + x + '">' + x + '</button>';
+  }).join("");
+
+  h += '</div><div class="ts-grid3">';
+
+  h += WP.filter(function (w) {
+    return wpCat === "Все" || w.c === wpCat || w.id === "none";
+  }).map(function (w) {
+    return '<button type="button" class="ts-wp' +
+      (S.wp === w.id ? " on" : "") +
+      '" data-wp="' + w.id + '" style="background:' +
+      (w.css || "var(--white)") + ';background-size:' +
+      (w.size || "cover") + '">' +
+      '<span>' + w.n + '</span></button>';
+  }).join("");
+
+  h += '</div>' +
+    '<label class="ts-row"><span>Яркость обоев</span>' +
+    '<input type="range" id="tsVeil" min="0" max="100" value="' +
+    S.veil + '"></label>';
+
+  h += '<div class="ts-row"><span>Движение фона</span>' +
+    '<button type="button" class="ts-sw' +
+    (S.drift ? " on" : "") + '" data-tg="drift">' +
+    (S.drift ? "Вкл" : "Выкл") + '</button></div>';
+
+  h += '<div class="ts-h">Свои цвета</div>';
+
+  h += K.map(function (k) {
+    return '<label class="ts-row"><span>' + LAB[k] +
+      '</span><input type="color" data-k="' + k +
+      '" value="' + c[k] + '"></label>';
+  }).join("");
+
+  h += '<div class="ts-pals">';
+
+  h += PAL.map(function (p, i) {
+    return '<button type="button" data-pal="' + i +
+      '" aria-label="Палитра ' + (i + 1) +
+      '" style="background:linear-gradient(135deg,' +
+      p.bg + ' 0,' + p.bg + ' 40%,' +
+      p.btn + ' 40%,' + p.btn + ' 70%,' +
+      p.accent + ' 70%)"></button>';
+  }).join("");
+
+  h += '</div><div class="ts-note" id="tsNote"></div>';
+
+  h += '<div class="ts-h">Эффекты</div>' +
+    '<div class="ts-row"><span>Стеклянные карточки</span>' +
+    '<button type="button" class="ts-sw' +
+    (S.glass ? " on" : "") + '" data-tg="glass">' +
+    (S.glass ? "Вкл" : "Выкл") + '</button></div>';
+
+  h += '<div class="ts-row"><span>Анимации</span></div><div class="ts-chips">';
+
+  h += [
+    ["normal","Обычные"],
+    ["smooth","Плавные"],
+    ["minimal","Минимум"],
+    ["off","Выкл"]
+  ].map(function (a) {
+    return '<button type="button" class="' +
+      (S.anim === a[0] ? "on" : "") +
+      '" data-an="' + a[0] + '">' + a[1] + '</button>';
+  }).join("");
+
+  h += '</div><button type="button" class="ts-reset" data-reset="1">Сбросить всё</button>';
+
+  b.innerHTML = h;
+  b.scrollTop = y;
+  note();
+}
+
+function commit(animate) {
+  save();
+  apply(animate);
+  render();
+}
+
+/* PANEL */
+
+document.body.insertAdjacentHTML(
+  "beforeend",
+  '<div id="tsPanel">' +
+    '<div class="ts-top">' +
+      '<button class="ts-x" id="tsClose" aria-label="Закрыть">×</button>' +
+      '<b>THEMES STUDIO</b>' +
+    '</div>' +
+    '<div class="ts-body" id="tsBody"></div>' +
+  '</div>'
+);
+
+var pc = $("profileCard");
+
+if (pc && !$("tsOpen")) {
+  pc.insertAdjacentHTML(
+    "afterend",
+    '<div class="profile-box">' +
+      '<h3 class="profile-heading">Оформление</h3>' +
+      '<div class="profile-muted">Темы, обои, цвета и эффекты.</div>' +
+      '<button class="add" type="button" id="tsOpen" style="margin-top:12px">THEMES STUDIO</button>' +
+    '</div>'
+  );
+}
+
+var panel = $("tsPanel");
+
+function closePanel() {
+  panel.style.display = "none";
+}
+
+if ($("tsOpen")) {
+  $("tsOpen").addEventListener("click", function () {
+    panel.style.display = "flex";
+    render();
+  });
+}
+
+$("tsClose").addEventListener("click", closePanel);
+
+panel.addEventListener("click", function (e) {
+  if (e.target === panel) closePanel();
+});
+
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && panel.style.display === "flex") {
+    closePanel();
+  }
+});
+
+/* ACTIONS */
+
+var body = $("tsBody");
+
+body.addEventListener("click", function (e) {
+  var t = e.target.closest(
+    "[data-th],[data-cat],[data-wp],[data-pal],[data-tg],[data-an],[data-reset]"
+  );
+
+  if (!t) return;
+
+  var g = function (k) {
+    return t.getAttribute(k);
+  };
+
+  if (g("data-th")) {
+    S.theme = g("data-th");
+    S.custom = null;
+    commit(true);
+  }
+
+  else if (g("data-cat")) {
+    wpCat = g("data-cat");
+    render();
+  }
+
+  else if (g("data-wp")) {
+    S.wp = g("data-wp");
+    commit(false);
+  }
+
+  else if (g("data-pal") !== null) {
+    var p = PAL[Number(g("data-pal"))];
+
+    if (p) {
+      S.custom = Object.assign({}, p);
+      commit(true);
+    }
+  }
+
+  else if (g("data-tg")) {
+    var key = g("data-tg");
+
+    if (key === "drift" || key === "glass") {
+      S[key] = !S[key];
+      commit(false);
+    }
+  }
+
+  else if (g("data-an")) {
+    S.anim = g("data-an");
+    commit(false);
+  }
+
+  else if (g("data-reset")) {
+    S = JSON.parse(JSON.stringify(DEF));
+    wpCat = "Все";
+    commit(true);
+  }
+});
+
+body.addEventListener("input", function (e) {
+  var t = e.target;
+
+  if (t.id === "tsVeil") {
+    S.veil = Math.max(0, Math.min(100, Number(t.value)));
+    save();
+    apply(false);
+    return;
+  }
+
+  var k = t.getAttribute && t.getAttribute("data-k");
+
+  if (k && K.indexOf(k) !== -1 && validColor(t.value)) {
+    var c = Object.assign({}, colors());
+    c[k] = t.value;
+    S.custom = c;
+
+    save();
+    apply(false);
+    note();
+  }
+});
+
+body.addEventListener("change", function (e) {
+  if (e.target.getAttribute &&
+      e.target.getAttribute("data-k")) {
+    render();
+  }
+});
+
+/* INITIALIZE */
+
+apply(false);
+
+})();
+<script src="./themes.js"></script>
+</body>
 </body>
 </html>
